@@ -29,7 +29,7 @@ const MOD_CACHE_TTL_SECS: u64 = 24 * 60 * 60;
 // Optional: URL of a JSON manifest that hosts your client jars, e.g. on GitHub:
 //   { "1.21.11": { "url": "https://.../nottery-client-1.21.11.jar", "sha256": "<hex>" } }
 // Leave empty to use the local jar (see resolve_client_jar).
-const CLIENT_MANIFEST_URL: &str = "";
+const CLIENT_MANIFEST_URL: &str = "https://https://githubusercontent.com/mannabhati063-source/nottery-launcher/main/manifest.json";
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
 
