@@ -1,14 +1,14 @@
 {
   "1.21.1": {
-    "url": "https://github.com/nottery-client-1.21.1.jar",
+    "url": "https://github.com/mannabhati063-source/nottery-launcher/releases/download/client-jars/nottery-client-1.21.1.jar",
     "sha256": "f5eb4ffe0ffb26a2f68e782ad8e315e9b72cbf8270a70f5840953ef93d1b50c6"
   },
   "1.21.4": {
-    "url": "https://github.com/nottery-client-1.21.4.jar",
+    "url": "https://github.com/mannabhati063-source/nottery-launcher/releases/download/client-jars/nottery-client-1.21.4.jar",
     "sha256": "e2ed4269f2b7f6e5e4e08f47362c22f65f759d208b313122ba6477db3c300dcc"
   },
   "1.21.11": {
-    "url": "https://github.com/nottery-client-1.21.11.jar",
+    "url": "https://github.com/mannabhati063-source/nottery-launcher/releases/download/client-jars/nottery-client-1.21.11.jar",
     "sha256": "febf17f439cff993f8d16d07e9950cff3d0639af124ee1ff8b91aca3d655bcd2"
   }
 }
