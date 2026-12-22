@@ -807,7 +807,8 @@ async fn launch_inner(
     }
 
     emit_progress(app, &format!("Resolving {} loader", loader_norm), 48);
-    let config = if loader_norm != "vanilla" {
+    let emitter = Emitter::default();
+    let mut child = if loader_norm != "vanilla" {
         let loader_ver = resolve_loader_version(&client, &loader_norm, &version).await?;
         let boxed_loader: Box<dyn Loader> = match loader_norm.as_str() {
             "quilt" => Box::new(Quilt(loader_ver)),
@@ -815,28 +816,33 @@ async fn launch_inner(
             "neoforge" => Box::new(NeoForge(loader_ver)),
             _ => Box::new(Fabric(loader_ver)),
         };
-        ConfigBuilder::new(base_dir, version.clone(), auth)
+        let config = ConfigBuilder::new(base_dir, version.clone(), auth)
             .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
             .custom_args(extra_args)
             .loader(boxed_loader)
-            .build()
+            .build();
+        emit_progress(app, "Installing Minecraft (first run can take a few minutes)", 55);
+        install(&config, Some(&emitter))
+            .await
+            .map_err(|e| format!("Install failed: {:?}", e))?;
+        emit_progress(app, "Starting game", 95);
+        launch(&config, Some(&emitter))
+            .await
+            .map_err(|e| format!("Launch failed: {:?}", e))?
     } else {
-        ConfigBuilder::new(base_dir, version.clone(), auth)
+        let config = ConfigBuilder::new(base_dir, version.clone(), auth)
             .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
             .custom_args(extra_args)
-            .build()
+            .build();
+        emit_progress(app, "Installing Vanilla Minecraft", 55);
+        install(&config, Some(&emitter))
+            .await
+            .map_err(|e| format!("Install failed: {:?}", e))?;
+        emit_progress(app, "Starting game", 95);
+        launch(&config, Some(&emitter))
+            .await
+            .map_err(|e| format!("Launch failed: {:?}", e))?
     };
-
-    let emitter = Emitter::default();
-    emit_progress(app, "Installing Minecraft (first run can take a few minutes)", 55);
-    install(&config, Some(&emitter))
-        .await
-        .map_err(|e| format!("Install failed: {:?}", e))?;
-
-    emit_progress(app, "Starting game", 95);
-    let mut child = launch(&config, Some(&emitter))
-        .await
-        .map_err(|e| format!("Launch failed: {:?}", e))?;
 
     log_line(&format!("launched {} as {}", version, username));
     emit_progress(app, "Running", 100);
