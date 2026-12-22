@@ -3,6 +3,10 @@
     "url": "https://github.com/mannabhati063-source/nottery-launcher/releases/download/client-jar/nottery-client-1.8.9-1.0.0.jar",
     "sha256": "0a8167ac1f58dfde49a538896ccd5c9748b775f10424832292747446010aef33"
   },
+  "1.20.4": {
+    "url": "https://github.com/mannabhati063-source/nottery-launcher/releases/download/client-jar/1.20.4-1.0.0%2B1.20.4.jar",
+    "sha256": "436112b608ad9d986150b9082c9f8687a5343e4289bb37dffa7e23cedd5b65c8"
+  },
   "1.21.1": {
     "url": "https://github.com/mannabhati063-source/nottery-launcher/releases/download/client-jar/1.21.1-1.0.0%2B1.21.1.jar",
     "sha256": "f5eb4ffe0ffb26a2f68e782ad8e315e9b72cbf8270a70f5840953ef93d1b50c6"
