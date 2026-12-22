@@ -814,6 +814,100 @@ async fn upload_minecraft_skin(png_base64: String, slim: bool) -> Result<String,
     }
 }
 
+
+// ───────────────────────── Modrinth browser (Dawn-style) ─────────────────────────
+
+#[derive(Serialize, Deserialize, Clone)]
+pub struct ModrinthHit {
+    pub slug: String,
+    pub title: String,
+    pub author: String,
+    pub description: String,
+    pub icon_url: Option<String>,
+    pub downloads: u64,
+}
+
+#[command]
+async fn search_modrinth(query: String, mc_version: String, category: String) -> Result<Vec<ModrinthHit>, String> {
+    let mut facets = vec![
+        r#"["categories:fabric"]"#.to_string(),
+        format!(r#"["versions:{}"]"#, mc_version),
+        r#"["project_type:mod"]"#.to_string(),
+    ];
+    if !category.is_empty() && category != "all" {
+        facets.push(format!(r#"["categories:{}"]"#, category));
+    }
+    let facets_str = format!("[{}]", facets.join(","));
+
+    let client = reqwest::Client::new();
+    let api_url = format!("https://{}/v2/search", "https://modrinth.com");
+    let resp = client
+        .get(&api_url)
+        .query(&[
+            ("query", query.as_str()),
+            ("facets", facets_str.as_str()),
+            ("limit", "20"),
+            ("index", "relevance"),
+        ])
+        .header("User-Agent", USER_AGENT)
+        .send()
+        .await
+        .map_err(|e| friendly(&e.to_string()))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("Modrinth search failed ({})", resp.status()));
+    }
+
+    let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let hits = json["hits"].as_array().cloned().unwrap_or_default();
+
+    Ok(hits
+        .into_iter()
+        .filter_map(|h| {
+            Some(ModrinthHit {
+                slug: h["slug"].as_str()?.to_string(),
+                title: h["title"].as_str()?.to_string(),
+                author: h["author"].as_str().unwrap_or("Unknown").to_string(),
+                description: h["description"].as_str().unwrap_or("").to_string(),
+                icon_url: h["icon_url"].as_str().filter(|u| !u.is_empty()).map(|u| u.to_string()),
+                downloads: h["downloads"].as_u64().unwrap_or(0),
+            })
+        })
+        .collect())
+}
+
+#[command]
+fn list_installed_mods(version: String) -> Result<Vec<String>, String> {
+    let base = PathBuf::from(get_client_dir(version)?);
+    let cache = load_cache(&base);
+    Ok(cache.mods.keys().cloned().collect())
+}
+
+#[command]
+async fn install_modrinth_mod(slug: String, version: String) -> Result<String, String> {
+    let base = PathBuf::from(get_client_dir(version.clone())?);
+    let mods_dir = base.join("mods");
+    let mut cache = load_cache(&base);
+    let client = reqwest::Client::new();
+    ensure_mod(&client, &slug, &version, &mods_dir, &mut cache).await?;
+    save_cache(&base, &cache);
+    Ok(format!("Installed {}", slug))
+}
+
+#[command]
+fn remove_modrinth_mod(slug: String, version: String) -> Result<String, String> {
+    let base = PathBuf::from(get_client_dir(version)?);
+    let mods_dir = base.join("mods");
+    let mut cache = load_cache(&base);
+    let key = resolve_slug(&slug).to_string();
+    if let Some(c) = cache.mods.remove(&key) {
+        let _ = fs::remove_file(mods_dir.join(&c.filename));
+        let _ = fs::remove_file(mods_dir.join(format!("{}.disabled", c.filename)));
+    }
+    save_cache(&base, &cache);
+    Ok(format!("Removed {}", slug))
+}
+
 // ───────────────────────── entry ─────────────────────────
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -835,6 +929,10 @@ pub fn run() {
             upload_minecraft_skin,
             get_friends,
             save_friends,
+            search_modrinth,
+            list_installed_mods,
+            install_modrinth_mod,
+            remove_modrinth_mod,
             prepare_and_launch
         ])
         .run(tauri::generate_context!())

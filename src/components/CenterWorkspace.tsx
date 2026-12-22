@@ -1,3 +1,5 @@
+import { useState } from "react";
+import { ModrinthBrowser } from "./ModrinthBrowser";
 import { invoke } from "@tauri-apps/api/core";
 import { Play, Plus, X, FolderOpen, Search, Check } from "lucide-react";
 import { Account, COMPANION_MODS, SERVERS, Tab, VERSIONS } from "../data/launcherData";
@@ -21,6 +23,7 @@ type Props = {
 };
 
 export function CenterWorkspace(p: Props) {
+  const [modsView, setModsView] = useState<"CURATED" | "BROWSE">("BROWSE");
   const list = VERSIONS.filter((v) => v.label.toLowerCase().includes(p.searchQuery.toLowerCase()) || v.sub.toLowerCase().includes(p.searchQuery.toLowerCase()));
   return (
     <main className="flex-1 flex flex-col min-w-0 bg-gradient-to-b from-[#16181D] to-[#111216]">
@@ -50,44 +53,141 @@ export function CenterWorkspace(p: Props) {
       )}
 
       <div className="flex-1 p-5 overflow-y-auto">
-        {p.tab === "PLAY" && (
-          <div className="grid grid-cols-3 gap-4">
-            {list.map((v) => {
-              const active = p.selectedVersion === v.id;
-              return (
-                <div key={v.id} onClick={() => p.setSelectedVersion(v.id)} onDoubleClick={() => p.onLaunch(v.id)} className={`group relative rounded-xl overflow-hidden border cursor-pointer transition-all hover:-translate-y-0.5 bg-[#181A20] shadow-[0_10px_25px_rgba(0,0,0,0.5)] ${active ? "border-white/35 shadow-[0_12px_30px_rgba(0,0,0,0.65),inset_0_1px_0_rgba(255,255,255,0.2)]" : "border-white/[0.08] hover:border-white/25"}`}>
-                  <div className={`h-28 bg-gradient-to-br ${v.gradient} relative p-3 flex flex-col justify-between border-b border-white/[0.07]`}>
-                    <div className="flex justify-between items-start">
-                      <span className="text-[9px] font-black px-2 py-0.5 rounded bg-black/60 text-white border border-white/10">{v.tag}</span>
-                      {active && <span className="w-5 h-5 rounded-full bg-[var(--t-main)] flex items-center justify-center"><Check className="w-3 h-3 text-white" strokeWidth={3} /></span>}
-                    </div>
-                    <div>
-                      <div className="text-[10px] font-extrabold tracking-widest text-white/70">MINECRAFT</div>
-                      <div className="font-mono-num text-2xl font-extrabold tracking-tight bg-gradient-to-b from-white via-slate-100 to-slate-300 bg-clip-text text-transparent">{v.id}</div>
-                    </div>
+        {p.tab === "PLAY" && (() => {
+          const activeVer = list.find((v) => v.id === p.selectedVersion) ?? list[0];
+          return (
+            <div className="h-full flex flex-col justify-between gap-4">
+              {/* Full-Height Lunar Hero Banner */}
+              <div className="relative flex-1 min-h-[230px] rounded-2xl overflow-hidden border border-white/15 bg-[#0E0F12] shadow-[0_20px_50px_rgba(0,0,0,0.7)] flex flex-col justify-between p-6">
+                <img
+                  src="/images/hero-banner.png"
+                  alt=""
+                  className="absolute inset-0 w-full h-full object-cover opacity-65 animate-hero-pan pointer-events-none"
+                />
+                <div className="absolute inset-0 pointer-events-none transition-all duration-500" style={{ background: "radial-gradient(circle at 80% 35%, rgba(var(--t-rgb), 0.32), transparent 62%)" }} />
+                <div className="absolute inset-0 bg-gradient-to-r from-[#0B0C0F]/95 via-[#0B0C0F]/55 to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#0B0C0F]/95 via-transparent to-[#0B0C0F]/25 pointer-events-none" />
+
+                <div className="relative z-10 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-md bg-black/65 backdrop-blur-md border border-white/15 text-[10px] font-black tracking-wider text-white">
+                      {activeVer.tag}
+                    </span>
+                    <span className="px-2.5 py-1 rounded-md bg-[#18D860]/15 backdrop-blur-md border border-[#18D860]/35 text-[10px] font-bold text-[#4ADE80]">
+                      ● OPTIMIZED FABRIC PROFILE
+                    </span>
                   </div>
-                  <div className="p-3 bg-[#14151A]">
-                    <div className="flex items-center gap-1.5 text-xs font-extrabold text-white">
-                      <Play className={`w-3 h-3 shrink-0 ${active ? "text-[var(--t-main)] fill-[var(--t-main)]" : "text-slate-400"}`} />
-                      <span className="truncate">{v.label}</span>
+                  {p.serverIp && (
+                    <span className="px-3 py-1 rounded-md bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-mono text-slate-200">
+                      Direct Join: {p.serverIp}
+                    </span>
+                  )}
+                </div>
+
+                <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <div className="text-[11px] font-black tracking-[0.22em] text-slate-300/90 uppercase">
+                      Nottery Client · {activeVer.label}
                     </div>
-                    <div className="text-[10px] text-slate-400 mt-0.5 truncate">{v.sub}</div>
+                    <h2 className="font-mono-num text-4xl font-black tracking-tight text-white mt-1">
+                      Minecraft {activeVer.id}
+                    </h2>
+                    <p className="text-xs text-slate-300/85 mt-1 max-w-md leading-relaxed">
+                      {activeVer.sub} — bundled with Sodium, Lithium &amp; glass ClickGUI.
+                    </p>
                   </div>
 
-                  <div className="absolute inset-0 bg-[#0E0F12]/85 backdrop-blur-md opacity-0 group-hover:opacity-100 transition-all duration-200 flex flex-col items-center justify-center p-4">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); p.onLaunch(v.id); }}
-                      className="w-full py-2.5 rounded-xl bg-gradient-to-b from-[var(--t-light)] via-[var(--t-main)] to-[var(--t-dark)] hover:brightness-110 active:scale-95 text-xs font-black tracking-widest text-white shadow-[0_4px_22px_rgba(var(--t-rgb),0.5),inset_0_1px_0_rgba(255,255,255,0.35)] flex items-center justify-center gap-1.5 transition-all"
-                    >
-                      <Play className="w-3.5 h-3.5 fill-white" /> LAUNCH {v.id}
-                    </button>
-                  </div>
+                  {/* Animated Lunar Emerald Green Launch Button */}
+                  <button
+                    onClick={() => p.onLaunch(activeVer.id)}
+                    disabled={p.launching}
+                    className="group relative overflow-hidden px-8 py-4 rounded-xl bg-gradient-to-b from-[#2EEB75] via-[#18D860] to-[#11A347] text-zinc-950 font-black text-sm tracking-wider shadow-[0_8px_32px_rgba(24,216,96,0.55),inset_0_1px_0_rgba(255,255,255,0.6)] hover:brightness-110 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-3 transition-all cursor-pointer"
+                  >
+                    <span className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-white/40 animate-shimmer" />
+                    <Play className="w-4 h-4 fill-zinc-950 transition-transform group-hover:scale-110" />
+                    <span>{p.launching ? "LAUNCHING..." : "LAUNCH GAME"}</span>
+                    <span className="border-l border-zinc-950/25 pl-3 text-xs font-extrabold opacity-80">
+                      {activeVer.id}
+                    </span>
+                  </button>
                 </div>
-              );
-            })}
-          </div>
-        )}
+              </div>
+
+              {/* Version Selector Cards */}
+              <div className="grid grid-cols-3 gap-3">
+                {list.map((v) => {
+                  const active = p.selectedVersion === v.id;
+                  return (
+                    <button
+                      key={v.id}
+                      type="button"
+                      onClick={() => p.setSelectedVersion(v.id)}
+                      onDoubleClick={() => p.onLaunch(v.id)}
+                      className={`p-3.5 rounded-xl border text-left transition-all flex items-center justify-between ${
+                        active
+                          ? "bg-[#1B1D24] border-[var(--t-main)]/75 shadow-[0_0_26px_-6px_rgba(var(--t-rgb),0.45)]"
+                          : "bg-[#14151A] border-white/[0.08] hover:border-white/25 hover:bg-[#181A20]"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono-num text-base font-black text-white">{v.id}</span>
+                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300">{v.tag}</span>
+                        </div>
+                        <div className="text-xs text-slate-400 truncate mt-0.5">{v.label}</div>
+                      </div>
+                      {active && (
+                        <span className="w-5 h-5 rounded-full bg-[#18D860] flex items-center justify-center shrink-0">
+                          <Check className="w-3 h-3 text-zinc-950" strokeWidth={3} />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Quick-Join Servers & Client Features Strip */}
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { name: "Hypixel Network", ip: "mc.hypixel.net", desc: "BedWars, SkyWars & Duels · ViaFabricPlus Ready" },
+                  { name: "Minemen Club", ip: "na.minemen.club", desc: "Competitive 1.8 / Modern PvP Practice" },
+                  { name: "Singleplayer / LAN", ip: "", desc: "Launch straight into your worlds with max FPS" },
+                ].map((srv) => {
+                  const isSelected = p.serverIp === srv.ip;
+                  return (
+                    <button
+                      key={srv.name}
+                      type="button"
+                      onClick={() => p.setServerIp(srv.ip)}
+                      className={`p-3.5 rounded-xl border text-left transition-all ${
+                        isSelected
+                          ? "bg-[#181A20] border-white/30"
+                          : "bg-[#121318] border-white/[0.06] hover:border-white/20"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs font-extrabold text-white">{srv.name}</span>
+                        <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${isSelected ? "bg-[#18D860]/20 text-[#4ADE80]" : "bg-white/[0.05] text-slate-400"}`}>
+                          {isSelected ? "SELECTED" : "QUICK JOIN"}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1 truncate">{srv.desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
         {p.tab === "MODS" && (
+          <div className="space-y-3">
+            <div className="flex items-center gap-2 border-b border-white/[0.07] pb-2.5">
+              <button onClick={() => setModsView("BROWSE")} className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${modsView === "BROWSE" ? "bg-[var(--t-main)] text-white" : "bg-white/[0.05] text-slate-400 hover:text-white"}`}>Browse Modrinth</button>
+              <button onClick={() => setModsView("CURATED")} className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${modsView === "CURATED" ? "bg-[var(--t-main)] text-white" : "bg-white/[0.05] text-slate-400 hover:text-white"}`}>Core Bundle</button>
+            </div>
+            {modsView === "BROWSE" ? (
+              <ModrinthBrowser version={p.selectedVersion} />
+            ) : (
           <div className="grid grid-cols-2 gap-3">
             {COMPANION_MODS.map((m) => {
               const on = p.enabledMods[m.id];
@@ -103,8 +203,11 @@ export function CenterWorkspace(p: Props) {
               );
             })}
           </div>
-        )}
 
+
+            )}
+          </div>
+        )}
 
         {p.tab === "FRIENDS" && (
           <div className="space-y-3">

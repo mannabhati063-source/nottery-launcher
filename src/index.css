@@ -1,0 +1,20 @@
+
+@keyframes heroPan {
+  0%   { transform: scale(1.03) translate3d(0px, 0px, 0); }
+  50%  { transform: scale(1.10) translate3d(-10px, -6px, 0); }
+  100% { transform: scale(1.03) translate3d(0px, 0px, 0); }
+}
+
+@keyframes shimmerSweep {
+  0%   { transform: translateX(-120%) skewX(-20deg); }
+  60%  { transform: translateX(220%) skewX(-20deg); }
+  100% { transform: translateX(220%) skewX(-20deg); }
+}
+
+.animate-hero-pan {
+  animation: heroPan 18s ease-in-out infinite;
+}
+
+.animate-shimmer {
+  animation: shimmerSweep 3.5s ease-in-out infinite;
+}

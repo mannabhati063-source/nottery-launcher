@@ -1,28 +1,44 @@
+export type Account = { username: string; uuid: string; access_token: string };
 export type Tab = "PLAY" | "MODS" | "FRIENDS" | "SETTINGS";
-export type Account = { username: string; uuid: string };
+export type ProgressState = { stage: string; percent: number };
+export type CosmeticsState = { halo: boolean; cape: boolean; wings: boolean };
+
+export type Theme = {
+  name: string;
+  primary: string;
+  light: string;
+  dark: string;
+  rgb: string;
+  surface: string;
+  panel: string;
+  modIndex: number;
+};
+
+export const THEMES: Theme[] = [
+  { name: "CRIMSON", primary: "#E11D48", light: "#FB7185", dark: "#9F1239", rgb: "225,29,72",   surface: "#120D10", panel: "#191216", modIndex: 0 },
+  { name: "LUNAR",   primary: "#E4E4E7", light: "#FFFFFF", dark: "#A1A1AA", rgb: "228,228,231", surface: "#111114", panel: "#17171B", modIndex: 4 },
+  { name: "ARCTIC",  primary: "#0EA5E9", light: "#38BDF8", dark: "#0369A1", rgb: "14,165,233",  surface: "#0C1218", panel: "#121A22", modIndex: 1 },
+  { name: "NEBULA",  primary: "#8B5CF6", light: "#A78BFA", dark: "#5B21B6", rgb: "139,92,246",  surface: "#110D18", panel: "#181322", modIndex: 2 },
+  { name: "EMERALD", primary: "#10B981", light: "#34D399", dark: "#047857", rgb: "16,185,129",  surface: "#0B1411", panel: "#111D19", modIndex: 3 },
+  { name: "AMBER",   primary: "#F59E0B", light: "#FBBF24", dark: "#B45309", rgb: "245,158,11",  surface: "#15110B", panel: "#1D1810", modIndex: 5 },
+  { name: "SAKURA",  primary: "#EC4899", light: "#F472B6", dark: "#9D174D", rgb: "236,72,153",  surface: "#150D12", panel: "#1E131A", modIndex: 6 },
+];
+
 export const VERSIONS = [
-  { id: "1.21.11", label: "Nottery 1.21.11", sub: "Latest Update", tag: "NEW", desc: "Full 3D Halo, Cape & Wings, glass ClickGUI, and low-latency PvP HUD.", gradient: "from-amber-500/40 via-orange-600/20 to-[#141519]" },
-  { id: "1.21.4", label: "Nottery 1.21.4", sub: "Garden Awakens", tag: "SMOOTH", desc: "Crisp hit registration, smooth chunk loading, and bundled Sodium + Lithium.", gradient: "from-slate-300/35 via-zinc-500/20 to-[#141519]" },
-  { id: "1.21.1", label: "Nottery 1.21.1", sub: "Tricky Trials • FPS", tag: "BEST FPS", desc: "Maximum FPS PvP profile with ViaFabricPlus 1.8-1.21 support.", gradient: "from-rose-500/20 via-zinc-800/40 to-[#141519]" },
+  { id: "1.21.11", label: "Nottery 1.21.11", sub: "Mounts of Mayhem", tag: "NEW", gradient: "from-rose-600/35 via-red-950/50 to-[#141519]", desc: "Latest release with bundled Sodium, Lithium & glass ClickGUI." },
+  { id: "1.21.4",  label: "Nottery 1.21.4",  sub: "Garden Awakens",   tag: "SMOOTH", gradient: "from-amber-500/30 via-orange-950/50 to-[#141519]", desc: "Crisp hit registration, smooth chunk loading, and bundled Sodium + Lithium." },
+  { id: "1.21.1",  label: "Nottery 1.21.1",  sub: "Tricky Trials",    tag: "BEST FPS", gradient: "from-emerald-500/30 via-teal-950/50 to-[#141519]", desc: "Ultra-stable PvP & SMP build with maximum mod compatibility." },
 ];
-export const SERVERS = [{ name: "Main Menu", ip: "" }, { name: "Hypixel", ip: "mc.hypixel.net" }, { name: "Minemen", ip: "na.minemen.club" }];
+
+export const SERVERS = [
+  { name: "Main Menu", ip: "" },
+  { name: "Hypixel", ip: "mc.hypixel.net" },
+  { name: "Minemen", ip: "na.minemen.club" },
+];
+
 export const COMPANION_MODS = [
-  { id: "sodium", name: "Sodium", tag: "FPS", desc: "Modern rendering engine & FPS boost" },
-  { id: "lithium", name: "Lithium", tag: "TICK", desc: "Game physics & tick optimizations" },
-  { id: "viafabric", name: "ViaFabricPlus", tag: "1.8-1.21", desc: "Join 1.8.9 - 1.21.11 servers" },
-  { id: "iris", name: "Iris Shaders", tag: "VISUAL", desc: "Lightweight PvP shaders" },
-];
-export const THEMES = [
-  { name: "CRIMSON", primary: "#E11D48", light: "#FB7185", dark: "#9F1239", rgb: "225,29,72",   modIndex: 0 },
-  { name: "ARCTIC",  primary: "#38BDF8", light: "#7DD3FC", dark: "#0284C7", rgb: "56,189,248",  modIndex: 1 },
-  { name: "NEBULA",  primary: "#A855F7", light: "#C084FC", dark: "#7E22CE", rgb: "168,85,247",  modIndex: 2 },
-  { name: "EMERALD", primary: "#10B981", light: "#34D399", dark: "#047857", rgb: "16,185,129",  modIndex: 3 },
-  { name: "LUNAR",   primary: "#E4E4E7", light: "#FFFFFF", dark: "#A1A1AA", rgb: "228,228,231", modIndex: 4 },
-  { name: "AMBER",   primary: "#D97706", light: "#F59E0B", dark: "#92400E", rgb: "217,119,6",   modIndex: 5 },
-  { name: "SAKURA",  primary: "#F472B6", light: "#F9A8D4", dark: "#BE185D", rgb: "244,114,182", modIndex: 6 },
-  { name: "INFERNO", primary: "#F97316", light: "#FB923C", dark: "#C2410C", rgb: "249,115,22",  modIndex: 7 },
-  { name: "ROYAL",   primary: "#CA8A04", light: "#EAB308", dark: "#854D0E", rgb: "202,138,4",   modIndex: 8 },
-  { name: "VOLT",    primary: "#65A30D", light: "#84CC16", dark: "#3F6212", rgb: "101,163,13",  modIndex: 9 },
-  { name: "ABYSS",   primary: "#14B8A6", light: "#2DD4BF", dark: "#0F766E", rgb: "20,184,166",  modIndex: 10 },
-  { name: "GHOST",   primary: "#64748B", light: "#94A3B8", dark: "#334155", rgb: "100,116,139", modIndex: 11 },
+  { id: "sodium", name: "Sodium", desc: "Massive FPS & rendering boost", tag: "FPS" },
+  { id: "lithium", name: "Lithium", desc: "Physics & tick optimization", tag: "PERF" },
+  { id: "viafabric", name: "ViaFabricPlus", desc: "Join 1.8.9 - 1.21.11 servers", tag: "PVP" },
+  { id: "iris", name: "Iris Shaders", desc: "Modern shader support", tag: "VISUAL" },
 ];
