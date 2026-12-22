@@ -807,11 +807,7 @@ async fn launch_inner(
     }
 
     emit_progress(app, &format!("Resolving {} loader", loader_norm), 48);
-    let mut builder = ConfigBuilder::new(base_dir, version.clone(), auth)
-        .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
-        .custom_args(extra_args);
-
-    if loader_norm != "vanilla" {
+    let config = if loader_norm != "vanilla" {
         let loader_ver = resolve_loader_version(&client, &loader_norm, &version).await?;
         let boxed_loader: Box<dyn Loader> = match loader_norm.as_str() {
             "quilt" => Box::new(Quilt(loader_ver)),
@@ -819,9 +815,17 @@ async fn launch_inner(
             "neoforge" => Box::new(NeoForge(loader_ver)),
             _ => Box::new(Fabric(loader_ver)),
         };
-        builder = builder.loader(boxed_loader);
-    }
-    let config = builder.build();
+        ConfigBuilder::new(base_dir, version.clone(), auth)
+            .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
+            .custom_args(extra_args)
+            .loader(boxed_loader)
+            .build()
+    } else {
+        ConfigBuilder::new(base_dir, version.clone(), auth)
+            .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
+            .custom_args(extra_args)
+            .build()
+    };
 
     let emitter = Emitter::default();
     emit_progress(app, "Installing Minecraft (first run can take a few minutes)", 55);
