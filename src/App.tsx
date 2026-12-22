@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Play, Layers, Settings, Users, X, Minus, LogOut, Cpu } from "lucide-react";
-import { Account, THEMES, Tab, VERSIONS } from "./data/launcherData";
+import { Account, LoaderType, THEMES, Tab, VERSIONS } from "./data/launcherData";
 import { CenterWorkspace } from "./components/CenterWorkspace";
 import { RightInspector } from "./components/RightInspector";
 
@@ -19,6 +19,7 @@ const NAME_RE = /^[A-Za-z0-9_]{3,16}$/;
 export default function App() {
   const [tab, setTab] = useState<Tab>("PLAY");
   const [selectedVersion, setSelectedVersion] = useState(VERSIONS[0].id);
+  const [loader, setLoader] = useState<LoaderType>("fabric");
   const [searchQuery, setSearchQuery] = useState("");
   const [serverIp, setServerIp] = useState("");
   const [ramGb, setRamGb] = useState(4);
@@ -47,7 +48,7 @@ export default function App() {
     invoke<string[]>("get_friends").then(setFriends).catch(() => {});
     invoke<SavedSettings>("get_settings")
       .then((s) => {
-        setSelectedVersion(VERSIONS.some((v) => v.id === s.selectedVersion) ? s.selectedVersion : VERSIONS[0].id);
+        if (s.selectedVersion) setSelectedVersion(s.selectedVersion);
         setRamGb(s.ramGb); setThemeIndex(s.themeIndex < THEMES.length ? s.themeIndex : 0);
         setEnabledMods(s.enabledMods); setCosmetics(s.cosmetics); setServerIp(s.serverIp);
       })
@@ -134,7 +135,7 @@ export default function App() {
     try {
       await saveCosmeticsAndTheme(cosmetics, themeIndex, targetVer);
       const result = await invoke<string>("prepare_and_launch", {
-        version: targetVer, ramGb, serverIp, enabledMods: Object.keys(enabledMods).filter((k) => enabledMods[k]),
+        version: targetVer, loader, ramGb, serverIp, enabledMods: Object.keys(enabledMods).filter((k) => enabledMods[k]),
       });
       setStatus(result); setRunning(true);
     } catch (err) { setStatus(`Error: ${String(err)}`); }
@@ -147,15 +148,15 @@ export default function App() {
   ];
 
   return (
-    <div style={{ "--t-main": activeTheme.primary, "--t-light": activeTheme.light, "--t-dark": activeTheme.dark, "--t-rgb": activeTheme.rgb } as React.CSSProperties} className="h-screen bg-[#121316] text-slate-100 flex flex-col select-none font-sans overflow-hidden border border-white/10">
+    <div style={{ "--t-main": activeTheme.primary, "--t-light": activeTheme.light, "--t-dark": activeTheme.dark, "--t-rgb": activeTheme.rgb, "--t-surface": activeTheme.surface, "--t-panel": activeTheme.panel } as React.CSSProperties} className="h-screen bg-[#121316] text-slate-100 flex flex-col select-none font-sans overflow-hidden border border-white/10">
       <header data-tauri-drag-region className="h-11 px-3.5 bg-[#0E0F12] border-b border-white/[0.07] flex items-center justify-between shrink-0 z-20">
         <div data-tauri-drag-region className="flex items-center gap-2.5">
-          <div className="h-6 w-6 rounded-md bg-gradient-to-b from-[var(--t-light)] to-[var(--t-dark)] flex items-center justify-center shadow-[0_0_12px_rgba(var(--t-rgb),0.45)]">
-            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 text-white" fill="none">
-              <path d="M12 2L4 9.5L10.5 22L12 14.5L12 2Z" fill="currentColor" />
-              <path d="M12 2L20 9.5L13.5 22L12 14.5L12 2Z" fill="currentColor" fillOpacity="0.55" />
-            </svg>
-          </div>
+          <img
+            src="/icon.png"
+            alt="Nottery Client"
+            style={{ imageRendering: "pixelated" }}
+            className="h-6 w-6 object-contain drop-shadow-[0_0_10px_rgba(var(--t-rgb),0.55)]"
+          />
           <span data-tauri-drag-region className="font-black tracking-wider text-xs bg-gradient-to-b from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">NOTTERY CLIENT</span>
           <span className="text-[10px] text-slate-500">/</span>
           <span className="text-[11px] font-semibold text-slate-300">{navItems.find((n) => n.id === tab)?.label}</span>
@@ -202,8 +203,8 @@ export default function App() {
           </button>
         </aside>
 
-        <CenterWorkspace tab={tab} selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} searchQuery={searchQuery} setSearchQuery={setSearchQuery} serverIp={serverIp} setServerIp={setServerIp} ramGb={ramGb} setRamGb={setRamGb} account={account} awaitingCode={awaitingCode} authCodeInput={authCodeInput} setAuthCodeInput={setAuthCodeInput} signingIn={signingIn} onFinishLogin={handleFinishLogin} enabledMods={enabledMods} setEnabledMods={setEnabledMods} cosmetics={cosmetics} onToggleCosmetic={(k) => { const u = { ...cosmetics, [k]: !cosmetics[k] }; setCosmetics(u); saveCosmeticsAndTheme(u, themeIndex); }} friends={friends} friendInput={friendInput} setFriendInput={setFriendInput} onAddFriend={addFriend} onRemoveFriend={removeFriend} status={status} onLaunch={handleLaunch} ramMax={ramMax} loginUrl={loginUrl} progress={progress} running={running} />
-        <RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} />
+        <CenterWorkspace tab={tab} selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} setLoader={setLoader} searchQuery={searchQuery} setSearchQuery={setSearchQuery} serverIp={serverIp} setServerIp={setServerIp} ramGb={ramGb} setRamGb={setRamGb} account={account} awaitingCode={awaitingCode} authCodeInput={authCodeInput} setAuthCodeInput={setAuthCodeInput} signingIn={signingIn} onFinishLogin={handleFinishLogin} enabledMods={enabledMods} setEnabledMods={setEnabledMods} cosmetics={cosmetics} onToggleCosmetic={(k) => { const u = { ...cosmetics, [k]: !cosmetics[k] }; setCosmetics(u); saveCosmeticsAndTheme(u, themeIndex); }} friends={friends} friendInput={friendInput} setFriendInput={setFriendInput} onAddFriend={addFriend} onRemoveFriend={removeFriend} status={status} onLaunch={handleLaunch} ramMax={ramMax} loginUrl={loginUrl} progress={progress} running={running} />
+        <RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} />
       </div>
     </div>
   );

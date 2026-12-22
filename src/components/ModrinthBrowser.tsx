@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
-import { Check, Download, Loader2, Search, Trash2 } from "lucide-react";
+import { Check, Download, Loader2, Search } from "lucide-react";
 
 type ModrinthHit = {
   slug: string;
@@ -24,7 +24,7 @@ function formatDownloads(n: number): string {
   return String(n);
 }
 
-export function ModrinthBrowser({ version }: { version: string }) {
+export function ModrinthBrowser({ version, loader = "fabric" }: { version: string; loader?: string }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [hits, setHits] = useState<ModrinthHit[]>([]);
@@ -44,13 +44,13 @@ export function ModrinthBrowser({ version }: { version: string }) {
     setLoading(true);
     setError("");
     const timer = setTimeout(() => {
-      invoke<ModrinthHit[]>("search_modrinth", { query, mcVersion: version, category })
+      invoke<ModrinthHit[]>("search_modrinth", { query, mcVersion: version, category, loader })
         .then((res) => { if (!cancelled) setHits(res); })
         .catch((err) => { if (!cancelled) setError(String(err)); })
         .finally(() => { if (!cancelled) setLoading(false); });
     }, 250);
     return () => { cancelled = true; clearTimeout(timer); };
-  }, [query, version, category]);
+  }, [query, version, category, loader]);
 
   async function toggleInstall(slug: string) {
     if (busy[slug]) return;
@@ -78,7 +78,7 @@ export function ModrinthBrowser({ version }: { version: string }) {
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={`Search Modrinth for Fabric ${version}...`}
+            placeholder={`Search Modrinth (${loader.toUpperCase()} ${version})...`}
             className="w-full bg-[#0E0F12] border border-white/[0.08] rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-[var(--t-main)]"
           />
         </div>
@@ -131,7 +131,7 @@ export function ModrinthBrowser({ version }: { version: string }) {
                     <p className="text-[11px] text-slate-400 truncate mt-0.5">{m.description}</p>
                     <div className="flex items-center gap-3 mt-1 text-[10px] text-slate-500 font-semibold">
                       <span className="flex items-center gap-1"><Download className="w-3 h-3" /> {formatDownloads(m.downloads)}</span>
-                      <span className="px-1.5 py-0.2 rounded bg-white/[0.05] text-slate-400">Fabric {version}</span>
+                      <span className="px-1.5 py-0.2 rounded bg-white/[0.05] text-slate-400 uppercase">{loader} {version}</span>
                     </div>
                   </div>
                 </div>

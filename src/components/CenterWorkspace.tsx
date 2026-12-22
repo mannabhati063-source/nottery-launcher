@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { ModrinthBrowser } from "./ModrinthBrowser";
 import { invoke } from "@tauri-apps/api/core";
-import { Play, Plus, X, FolderOpen, Search, Check } from "lucide-react";
+import { Play, Plus, X, FolderOpen, Search, Check, Flame, Cpu, Globe, Sparkles, Gamepad2, Server, Swords, Compass, MemoryStick, FileText, Terminal } from "lucide-react";
 import { Account, COMPANION_MODS, SERVERS, Tab, VERSIONS } from "../data/launcherData";
+import { LOADERS, LoaderType } from "../data/launcherData";
 
 type Props = {
-  tab: Tab; selectedVersion: string; setSelectedVersion: (v: string) => void;
+  tab: Tab; selectedVersion: string; setSelectedVersion: (v: string) => void; loader: LoaderType; setLoader: (l: LoaderType) => void;
   searchQuery: string; setSearchQuery: (q: string) => void;
   serverIp: string; setServerIp: (ip: string) => void;
   ramGb: number; setRamGb: (r: number) => void;
@@ -18,7 +19,7 @@ type Props = {
   friends: string[]; friendInput: string; setFriendInput: (f: string) => void;
   onAddFriend: () => void; onRemoveFriend: (f: string) => void;
   status: string; onLaunch: (v: string) => void;
-  ramMax: number; loginUrl: string; running: boolean;
+  ramMax: number; loginUrl: string; running: boolean; launching?: boolean;
   progress: { stage: string; percent: number } | null;
 };
 
@@ -54,7 +55,7 @@ export function CenterWorkspace(p: Props) {
 
       <div className="flex-1 p-5 overflow-y-auto">
         {p.tab === "PLAY" && (() => {
-          const activeVer = list.find((v) => v.id === p.selectedVersion) ?? list[0];
+          const activeVer = list.find((v) => v.id === p.selectedVersion) ?? { id: p.selectedVersion, label: `Minecraft ${p.selectedVersion}`, sub: "Custom Version", tag: "CUSTOM", gradient: VERSIONS[0].gradient, desc: "" };
           return (
             <div className="h-full flex flex-col justify-between gap-4">
               {/* Full-Height Lunar Hero Banner */}
@@ -74,7 +75,7 @@ export function CenterWorkspace(p: Props) {
                       {activeVer.tag}
                     </span>
                     <span className="px-2.5 py-1 rounded-md bg-[#18D860]/15 backdrop-blur-md border border-[#18D860]/35 text-[10px] font-bold text-[#4ADE80]">
-                      ● OPTIMIZED FABRIC PROFILE
+                      ● {p.loader.toUpperCase()} PROFILE
                     </span>
                   </div>
                   {p.serverIp && (
@@ -113,6 +114,36 @@ export function CenterWorkspace(p: Props) {
                 </div>
               </div>
 
+              {/* Loader Selector + Custom Version Input */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#14151A] border border-white/[0.08] rounded-xl px-3.5 py-2">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-black uppercase tracking-wider text-slate-400 mr-1">Loader:</span>
+                  {LOADERS.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => p.setLoader(l.id)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-extrabold transition ${
+                        p.loader === l.id
+                          ? "bg-[var(--t-main)] text-white shadow-[0_0_12px_rgba(var(--t-rgb),0.45)]"
+                          : "bg-white/[0.04] text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-[10px] font-bold text-slate-400">Any Version:</span>
+                  <input
+                    value={p.selectedVersion}
+                    onChange={(e) => p.setSelectedVersion(e.target.value.trim())}
+                    placeholder="e.g. 1.21.8"
+                    className="w-24 bg-[#0E0F12] border border-white/10 rounded-lg px-2.5 py-1 text-xs font-mono font-bold text-white focus:outline-none focus:border-[var(--t-main)]"
+                  />
+                </div>
+              </div>
+
               {/* Version Selector Cards */}
               <div className="grid grid-cols-3 gap-3">
                 {list.map((v) => {
@@ -131,7 +162,7 @@ export function CenterWorkspace(p: Props) {
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono-num text-base font-black text-white">{v.id}</span>
+                          <Gamepad2 className={`w-4 h-4 shrink-0 ${active ? "text-[#4ADE80]" : "text-slate-400"}`} /><span className="font-mono-num text-base font-black text-white">{v.id}</span>
                           <span className="text-[9px] font-black px-1.5 py-0.5 rounded bg-white/[0.07] text-slate-300">{v.tag}</span>
                         </div>
                         <div className="text-xs text-slate-400 truncate mt-0.5">{v.label}</div>
@@ -149,10 +180,11 @@ export function CenterWorkspace(p: Props) {
               {/* Quick-Join Servers & Client Features Strip */}
               <div className="grid grid-cols-3 gap-3">
                 {[
-                  { name: "Hypixel Network", ip: "mc.hypixel.net", desc: "BedWars, SkyWars & Duels · ViaFabricPlus Ready" },
-                  { name: "Minemen Club", ip: "na.minemen.club", desc: "Competitive 1.8 / Modern PvP Practice" },
-                  { name: "Singleplayer / LAN", ip: "", desc: "Launch straight into your worlds with max FPS" },
+                  { name: "Hypixel Network", ip: "mc.hypixel.net", desc: "BedWars, SkyWars & Duels · ViaFabricPlus Ready", icon: Server },
+                  { name: "Minemen Club", ip: "na.minemen.club", desc: "Competitive 1.8 / Modern PvP Practice", icon: Swords },
+                  { name: "Singleplayer / LAN", ip: "", desc: "Launch straight into your worlds with max FPS", icon: Compass },
                 ].map((srv) => {
+                  const SrvIcon = srv.icon;
                   const isSelected = p.serverIp === srv.ip;
                   return (
                     <button
@@ -166,7 +198,7 @@ export function CenterWorkspace(p: Props) {
                       }`}
                     >
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-extrabold text-white">{srv.name}</span>
+                        <span className="flex items-center gap-1.5 text-xs font-extrabold text-white"><SrvIcon className={`w-3.5 h-3.5 ${isSelected ? "text-[#4ADE80]" : "text-slate-400"}`} />{srv.name}</span>
                         <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${isSelected ? "bg-[#18D860]/20 text-[#4ADE80]" : "bg-white/[0.05] text-slate-400"}`}>
                           {isSelected ? "SELECTED" : "QUICK JOIN"}
                         </span>
@@ -186,16 +218,23 @@ export function CenterWorkspace(p: Props) {
               <button onClick={() => setModsView("CURATED")} className={`px-3 py-1.5 rounded-lg text-xs font-extrabold transition ${modsView === "CURATED" ? "bg-[var(--t-main)] text-white" : "bg-white/[0.05] text-slate-400 hover:text-white"}`}>Core Bundle</button>
             </div>
             {modsView === "BROWSE" ? (
-              <ModrinthBrowser version={p.selectedVersion} />
+              <ModrinthBrowser version={p.selectedVersion} loader={p.loader} />
             ) : (
           <div className="grid grid-cols-2 gap-3">
             {COMPANION_MODS.map((m) => {
               const on = p.enabledMods[m.id];
+              const ModIcon = m.id === "sodium" ? Flame : m.id === "lithium" ? Cpu : m.id === "viafabric" ? Globe : Sparkles;
+              const badgeColor = m.id === "sodium" ? "text-emerald-400 bg-emerald-500/15" : m.id === "lithium" ? "text-amber-400 bg-amber-500/15" : m.id === "viafabric" ? "text-sky-400 bg-sky-500/15" : "text-purple-400 bg-purple-500/15";
               return (
-                <div key={m.id} onClick={() => p.setEnabledMods({ ...p.enabledMods, [m.id]: !on })} className={`p-3.5 rounded-xl border cursor-pointer bg-[#181A20] ${on ? "border-white/25 bg-[#1B1D24]" : "border-white/[0.08]"}`}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <span className="text-[9px] font-black px-2 py-0.5 rounded bg-white/10 text-slate-300">{m.tag}</span>
-                    <span className={`text-[10px] font-black px-2.5 py-0.5 rounded ${on ? "bg-gradient-to-b from-white via-slate-200 to-slate-300 text-zinc-950" : "bg-white/5 text-slate-500"}`}>{on ? "ENABLED" : "OFF"}</span>
+                <div key={m.id} onClick={() => p.setEnabledMods({ ...p.enabledMods, [m.id]: !on })} className={`p-3.5 rounded-xl border cursor-pointer transition bg-[#181A20] ${on ? "border-white/25 bg-[#1B1D24]" : "border-white/[0.08] opacity-75 hover:opacity-100"}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-7 h-7 rounded-lg flex items-center justify-center ${badgeColor}`}>
+                        <ModIcon className="w-4 h-4" />
+                      </span>
+                      <span className="text-[9px] font-black px-2 py-0.5 rounded bg-white/10 text-slate-300">{m.tag}</span>
+                    </div>
+                    <span className={`text-[10px] font-black px-2.5 py-0.5 rounded ${on ? "bg-[#18D860] text-zinc-950" : "bg-white/5 text-slate-500"}`}>{on ? "ENABLED" : "OFF"}</span>
                   </div>
                   <div className="font-bold text-sm text-white">{m.name}</div>
                   <div className="text-[11px] text-slate-400 mt-0.5">{m.desc}</div>
@@ -232,7 +271,7 @@ export function CenterWorkspace(p: Props) {
         {p.tab === "SETTINGS" && (
           <div className="space-y-3">
             <div className="bg-[#181A20] border border-white/[0.08] rounded-xl p-4">
-              <div className="flex justify-between text-xs mb-2"><span className="text-slate-300 font-bold">ALLOCATED MEMORY (RAM)</span><span className="text-white font-black">{p.ramGb} GB</span></div>
+              <div className="flex justify-between text-xs mb-2"><span className="text-slate-300 font-bold flex items-center gap-1.5"><MemoryStick className="w-4 h-4 text-[var(--t-main)]" /> ALLOCATED MEMORY (RAM)</span><span className="text-white font-black">{p.ramGb} GB</span></div>
               <input type="range" min={1} max={p.ramMax} value={p.ramGb} onChange={(e) => p.setRamGb(Number(e.target.value))} className="w-full accent-[var(--t-main)]" />
             </div>
             <button onClick={() => invoke("open_instance_folder", { version: p.selectedVersion })} className="w-full py-2.5 rounded-xl bg-[#181A20] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
@@ -240,10 +279,10 @@ export function CenterWorkspace(p: Props) {
             </button>
             <div className="grid grid-cols-2 gap-3">
               <button onClick={() => invoke("open_logs_folder", { version: p.selectedVersion })} className="py-2.5 rounded-xl bg-[#181A20] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
-                <FolderOpen className="w-4 h-4 text-[var(--t-main)]" /> Game logs
+                <FileText className="w-4 h-4 text-[var(--t-main)]" /> Game logs
               </button>
               <button onClick={() => invoke("open_launcher_data")} className="py-2.5 rounded-xl bg-[#181A20] hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
-                <FolderOpen className="w-4 h-4 text-[var(--t-main)]" /> Launcher log
+                <Terminal className="w-4 h-4 text-[var(--t-main)]" /> Launcher log
               </button>
             </div>
           </div>

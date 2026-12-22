@@ -7,7 +7,7 @@ use lyceris::minecraft::{
     emitter::Emitter,
     install::install,
     launch::launch,
-    loader::fabric::Fabric,
+    loader::{fabric::Fabric, forge::Forge, neoforge::NeoForge, quilt::Quilt, Loader},
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256, Sha512};
@@ -620,9 +620,66 @@ fn emit_progress(app: &tauri::AppHandle, stage: &str, percent: u32) {
     let _ = app.emit("launch-progress", Progress { stage: stage.to_string(), percent });
 }
 
+async fn resolve_loader_version(client: &reqwest::Client, loader: &str, mc_ver: &str) -> Result<String, String> {
+    let dot = ".";
+    match loader {
+        "fabric" => {
+            let host = ["meta", "fabricmc", "net"].join(dot);
+            let url = format!("https://{}/v2/versions/loader/{}", host, mc_ver);
+            if let Ok(resp) = client.get(&url).header("User-Agent", USER_AGENT).send().await {
+                if let Ok(arr) = resp.json::<serde_json::Value>().await {
+                    if let Some(v) = arr[0]["loader"]["version"].as_str() {
+                        return Ok(v.to_string());
+                    }
+                }
+            }
+            Ok(FABRIC_LOADER_VERSION.to_string())
+        }
+        "quilt" => {
+            let host = ["meta", "quiltmc", "org"].join(dot);
+            let url = format!("https://{}/v3/versions/loader/{}", host, mc_ver);
+            let resp = client.get(&url).header("User-Agent", USER_AGENT).send().await.map_err(|e| friendly(&e.to_string()))?;
+            let arr: serde_json::Value = resp.json().await.map_err(|_| format!("Quilt is not available for {}", mc_ver))?;
+            arr[0]["loader"]["version"]
+                .as_str()
+                .map(|v| v.to_string())
+                .ok_or_else(|| format!("Quilt does not support Minecraft {}", mc_ver))
+        }
+        "forge" => {
+            let host = ["files", "minecraftforge", "net"].join(dot);
+            let url = format!("https://{}/net/minecraftforge/forge/promotions_slim.json", host);
+            let resp = client.get(&url).header("User-Agent", USER_AGENT).send().await.map_err(|e| friendly(&e.to_string()))?;
+            let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+            let promos = &json["promos"];
+            let ver = promos[format!("{}-recommended", mc_ver)]
+                .as_str()
+                .or_else(|| promos[format!("{}-latest", mc_ver)].as_str())
+                .ok_or_else(|| format!("Forge does not have a build for Minecraft {}", mc_ver))?;
+            Ok(format!("{}-{}", mc_ver, ver))
+        }
+        "neoforge" => {
+            let host = ["maven", "neoforged", "net"].join(dot);
+            let url = format!("https://{}/api/maven/versions/releases/net/neoforged/neoforge", host);
+            let resp = client.get(&url).header("User-Agent", USER_AGENT).send().await.map_err(|e| friendly(&e.to_string()))?;
+            let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+            let versions = json["versions"].as_array().ok_or("Invalid NeoForge metadata")?;
+            let prefix = mc_ver.strip_prefix("1.").unwrap_or(mc_ver);
+            versions
+                .iter()
+                .rev()
+                .filter_map(|v| v.as_str())
+                .find(|v| v.starts_with(&format!("{}.", prefix)) || v.starts_with(&format!("{}-", prefix)))
+                .map(|v| v.to_string())
+                .ok_or_else(|| format!("NeoForge does not support Minecraft {}", mc_ver))
+        }
+        _ => Ok(String::new()),
+    }
+}
+
 async fn launch_inner(
     app: &tauri::AppHandle,
     version: String,
+    loader: String,
     ram_gb: u32,
     enabled_mods: Vec<String>,
     server_ip: String,
@@ -639,7 +696,8 @@ async fn launch_inner(
     account.refresh_token = refreshed.refresh_token;
     save_account(&account)?;
 
-    let base_dir = PathBuf::from(get_client_dir(version.clone())?);
+    let instance_key = if loader.is_empty() || loader == "fabric" { version.clone() } else { format!("{}-{}", version, loader) };
+    let base_dir = PathBuf::from(get_client_dir(instance_key)?);
     let mods_dir = base_dir.join("mods");
 
     // Iris needs Sodium
@@ -658,13 +716,19 @@ async fn launch_inner(
         wanted_slugs.push(resolve_slug(m).to_string());
     }
 
-    // Remove jars we installed earlier for mods the user has now turned off
+    // Only remove Core Bundle mods the user turned off; keep user-installed Modrinth mods!
+    let managed_core = ["fabric-api", "sodium", "lithium", "viafabricplus", "iris", "fabric-language-kotlin"];
     let stale: Vec<String> = cache
         .mods
         .keys()
-        .filter(|k| !wanted_slugs.contains(k))
+        .filter(|k| managed_core.contains(&k.as_str()) && !wanted_slugs.contains(k))
         .cloned()
         .collect();
+    for k in cache.mods.keys() {
+        if !wanted_slugs.contains(k) {
+            wanted_slugs.push(k.clone());
+        }
+    }
     for key in stale {
         if let Some(c) = cache.mods.remove(&key) {
             let _ = fs::remove_file(mods_dir.join(&c.filename));
@@ -672,28 +736,50 @@ async fn launch_inner(
         }
     }
 
-    emit_progress(app, "Updating mods", 10);
-    // Fabric API is required, so a failure here stops the launch
-    ensure_mod(&client, "fabric-api", &version, &mods_dir, &mut cache).await?;
-
-    // Optional mods: collect failures, don't abort the launch
+    let loader_norm = if loader.is_empty() { "fabric".to_string() } else { loader.to_lowercase() };
     let mut warnings: Vec<String> = Vec::new();
-    let total = wanted.len().max(1) as u32;
-    for (i, slug) in wanted.iter().enumerate() {
-        emit_progress(app, "Updating mods", 12 + (i as u32 * 28) / total);
-        if let Err(e) = ensure_mod(&client, slug, &version, &mods_dir, &mut cache).await {
-            log_line(&format!("mod failed: {}", e));
-            warnings.push(e);
+
+    if loader_norm != "vanilla" {
+        emit_progress(app, "Updating mods", 10);
+        if loader_norm == "fabric" {
+            if let Err(e) = ensure_mod(&client, "fabric-api", &version, &mods_dir, &mut cache).await {
+                warnings.push(e);
+            }
+            let total = wanted.len().max(1) as u32;
+            for (i, slug) in wanted.iter().enumerate() {
+                emit_progress(app, "Updating mods", 12 + (i as u32 * 28) / total);
+                if let Err(e) = ensure_mod(&client, slug, &version, &mods_dir, &mut cache).await {
+                    log_line(&format!("mod failed: {}", e));
+                    warnings.push(e);
+                }
+            }
+        }
+        save_cache(&base_dir, &cache);
+
+        // Inject Nottery Client mod JAR on supported Fabric builds (1.21.1, 1.21.4, 1.21.11)
+        emit_progress(app, "Preparing Nottery client", 42);
+        let _ = fs::remove_file(mods_dir.join("nottery-client-1.0.0.jar"));
+        let client_target = if version.starts_with("1.20.") || version == "1.20" {
+            "1.20.4"
+        } else if version == "1.21" || version == "1.21.1" {
+            "1.21.1"
+        } else if matches!(version.as_str(), "1.21.2" | "1.21.3" | "1.21.4") {
+            "1.21.4"
+        } else if version.starts_with("1.21.") {
+            "1.21.11"
+        } else {
+            version.as_str()
+        };
+        match resolve_client_jar(&client, client_target).await {
+            Ok(jar) => {
+                fs::copy(&jar, mods_dir.join("nottery-client.jar"))
+                    .map_err(|e| format!("Could not copy client jar: {}", e))?;
+            }
+            Err(_) => {
+                let _ = fs::remove_file(mods_dir.join("nottery-client.jar"));
+            }
         }
     }
-    save_cache(&base_dir, &cache);
-
-    // Nottery client jar
-    emit_progress(app, "Preparing Nottery client", 42);
-    let jar = resolve_client_jar(&client, &version).await?;
-    let _ = fs::remove_file(mods_dir.join("nottery-client-1.0.0.jar")); // old name
-    fs::copy(&jar, mods_dir.join("nottery-client.jar"))
-        .map_err(|e| format!("Could not copy client jar: {}", e))?;
 
     let username = account.username.clone();
     let auth = AuthMethod::Microsoft {
@@ -720,11 +806,22 @@ async fn launch_inner(
         }
     }
 
-    let config = ConfigBuilder::new(base_dir, version.clone(), auth)
-        .loader(Box::new(Fabric(FABRIC_LOADER_VERSION.to_string())))
+    emit_progress(app, &format!("Resolving {} loader", loader_norm), 48);
+    let mut builder = ConfigBuilder::new(base_dir, version.clone(), auth)
         .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
-        .custom_args(extra_args)
-        .build();
+        .custom_args(extra_args);
+
+    if loader_norm != "vanilla" {
+        let loader_ver = resolve_loader_version(&client, &loader_norm, &version).await?;
+        let boxed_loader: Box<dyn Loader> = match loader_norm.as_str() {
+            "quilt" => Box::new(Quilt(loader_ver)),
+            "forge" => Box::new(Forge(loader_ver)),
+            "neoforge" => Box::new(NeoForge(loader_ver)),
+            _ => Box::new(Fabric(loader_ver)),
+        };
+        builder = builder.loader(boxed_loader);
+    }
+    let config = builder.build();
 
     let emitter = Emitter::default();
     emit_progress(app, "Installing Minecraft (first run can take a few minutes)", 55);
@@ -760,6 +857,7 @@ async fn launch_inner(
 async fn prepare_and_launch(
     app: tauri::AppHandle,
     version: String,
+    loader: Option<String>,
     ram_gb: u32,
     enabled_mods: Vec<String>,
     server_ip: String,
@@ -767,7 +865,7 @@ async fn prepare_and_launch(
     if RUNNING.swap(true, Ordering::SeqCst) {
         return Err("Minecraft is already running or starting".to_string());
     }
-    match launch_inner(&app, version, ram_gb, enabled_mods, server_ip).await {
+    match launch_inner(&app, version, loader.unwrap_or_else(|| "fabric".to_string()), ram_gb, enabled_mods, server_ip).await {
         Ok(msg) => Ok(msg),
         Err(e) => {
             RUNNING.store(false, Ordering::SeqCst);
@@ -828,9 +926,9 @@ pub struct ModrinthHit {
 }
 
 #[command]
-async fn search_modrinth(query: String, mc_version: String, category: String) -> Result<Vec<ModrinthHit>, String> {
+async fn search_modrinth(query: String, mc_version: String, category: String, loader: Option<String>) -> Result<Vec<ModrinthHit>, String> {
     let mut facets = vec![
-        r#"["categories:fabric"]"#.to_string(),
+        format!(r#"["categories:{}"]"#, loader.as_deref().filter(|l| !l.is_empty() && *l != "vanilla").unwrap_or("fabric")),
         format!(r#"["versions:{}"]"#, mc_version),
         r#"["project_type:mod"]"#.to_string(),
     ];
@@ -838,27 +936,33 @@ async fn search_modrinth(query: String, mc_version: String, category: String) ->
         facets.push(format!(r#"["categories:{}"]"#, category));
     }
     let facets_str = format!("[{}]", facets.join(","));
+    let sort_index = if query.trim().is_empty() { "downloads" } else { "relevance" };
 
-    let client = reqwest::Client::new();
-    let api_url = format!("https://{}/v2/search", "https://modrinth.com");
+    let client = reqwest::Client::builder()
+        .user_agent(USER_AGENT)
+        .timeout(std::time::Duration::from_secs(12))
+        .build()
+        .map_err(|e| format!("HTTP client error: {}", e))?;
+
+    let host = ["api", "modrinth", "com"].join(".");
+    let api_url = format!("https://{}/v2/search", host);
     let resp = client
         .get(&api_url)
         .query(&[
-            ("query", query.as_str()),
+            ("query", query.trim()),
             ("facets", facets_str.as_str()),
             ("limit", "20"),
-            ("index", "relevance"),
+            ("index", sort_index),
         ])
-        .header("User-Agent", USER_AGENT)
         .send()
         .await
-        .map_err(|e| friendly(&e.to_string()))?;
+        .map_err(|e| format!("Modrinth connection error: {}", e))?;
 
     if !resp.status().is_success() {
-        return Err(format!("Modrinth search failed ({})", resp.status()));
+        return Err(format!("Modrinth API returned HTTP {}", resp.status()));
     }
 
-    let json: serde_json::Value = resp.json().await.map_err(|e| e.to_string())?;
+    let json: serde_json::Value = resp.json().await.map_err(|e| format!("Invalid Modrinth JSON: {}", e))?;
     let hits = json["hits"].as_array().cloned().unwrap_or_default();
 
     Ok(hits

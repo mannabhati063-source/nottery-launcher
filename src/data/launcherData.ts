@@ -2,6 +2,15 @@ export type Account = { username: string; uuid: string; access_token: string };
 export type Tab = "PLAY" | "MODS" | "FRIENDS" | "SETTINGS";
 export type ProgressState = { stage: string; percent: number };
 export type CosmeticsState = { halo: boolean; cape: boolean; wings: boolean };
+export type LoaderType = "fabric" | "quilt" | "forge" | "neoforge" | "vanilla";
+
+export const LOADERS: { id: LoaderType; label: string }[] = [
+  { id: "fabric", label: "Fabric" },
+  { id: "quilt", label: "Quilt" },
+  { id: "forge", label: "Forge" },
+  { id: "neoforge", label: "NeoForge" },
+  { id: "vanilla", label: "Vanilla" },
+];
 
 export type Theme = {
   name: string;
@@ -25,9 +34,12 @@ export const THEMES: Theme[] = [
 ];
 
 export const VERSIONS = [
-  { id: "1.21.11", label: "Nottery 1.21.11", sub: "Mounts of Mayhem", tag: "NEW", gradient: "from-rose-600/35 via-red-950/50 to-[#141519]", desc: "Latest release with bundled Sodium, Lithium & glass ClickGUI." },
-  { id: "1.21.4",  label: "Nottery 1.21.4",  sub: "Garden Awakens",   tag: "SMOOTH", gradient: "from-amber-500/30 via-orange-950/50 to-[#141519]", desc: "Crisp hit registration, smooth chunk loading, and bundled Sodium + Lithium." },
-  { id: "1.21.1",  label: "Nottery 1.21.1",  sub: "Tricky Trials",    tag: "BEST FPS", gradient: "from-emerald-500/30 via-teal-950/50 to-[#141519]", desc: "Ultra-stable PvP & SMP build with maximum mod compatibility." },
+  { id: "1.21.11", label: "Nottery 1.21.11", sub: "Mounts of Mayhem", tag: "CLIENT + FPS", gradient: "from-rose-600/35 via-red-950/50 to-[#141519]", desc: "Full Nottery Client mod, Sodium, Lithium & glass ClickGUI." },
+  { id: "1.21.4",  label: "Nottery 1.21.4",  sub: "Garden Awakens",   tag: "CLIENT + FPS", gradient: "from-amber-500/30 via-orange-950/50 to-[#141519]", desc: "Full Nottery Client mod with crisp hit registration & Sodium." },
+  { id: "1.21.1",  label: "Nottery 1.21.1",  sub: "Tricky Trials",    tag: "CLIENT + FPS", gradient: "from-emerald-500/30 via-teal-950/50 to-[#141519]", desc: "Full Nottery Client mod with maximum mod compatibility." },
+  { id: "1.20.4",  label: "Minecraft 1.20.4", sub: "Trails & Tales",  tag: "UNIVERSAL",    gradient: "from-sky-500/30 via-blue-950/50 to-[#141519]", desc: "Classic modern PvP & SMP release with multi-loader support." },
+  { id: "1.18.2",  label: "Minecraft 1.18.2", sub: "Caves & Cliffs",  tag: "UNIVERSAL",    gradient: "from-indigo-500/30 via-slate-900/50 to-[#141519]", desc: "Popular modded & SMP version for Fabric, Forge & Quilt." },
+  { id: "1.8.9",   label: "Minecraft 1.8.9",  sub: "Legacy PvP",      tag: "CLASSIC PVP",  gradient: "from-purple-500/30 via-zinc-900/50 to-[#141519]", desc: "Classic 1.8 combat release for Forge or Vanilla." },
 ];
 
 export const SERVERS = [
