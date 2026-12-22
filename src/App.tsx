@@ -127,7 +127,7 @@ export default function App() {
     } catch (err) { setStatus(`Sync error: ${String(err)}`); }
   }
 
-  async function handleLaunch(targetVer = selectedVersion) {
+  async function handleLaunch(targetVer = selectedVersion, overrideIp?: string) {
     if (launching || running) return;
     if (!account) { setStatus("Please sign in with Microsoft first"); return; }
     setSelectedVersion(targetVer); setLaunching(true);
@@ -135,7 +135,7 @@ export default function App() {
     try {
       await saveCosmeticsAndTheme(cosmetics, themeIndex, targetVer);
       const result = await invoke<string>("prepare_and_launch", {
-        version: targetVer, loader, ramGb, serverIp, enabledMods: Object.keys(enabledMods).filter((k) => enabledMods[k]),
+        version: targetVer, loader, ramGb, serverIp: overrideIp !== undefined ? overrideIp : serverIp, enabledMods: Object.keys(enabledMods).filter((k) => enabledMods[k]),
       });
       setStatus(result); setRunning(true);
     } catch (err) { setStatus(`Error: ${String(err)}`); }
@@ -204,7 +204,7 @@ export default function App() {
         </aside>
 
         <CenterWorkspace tab={tab} selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} setLoader={setLoader} searchQuery={searchQuery} setSearchQuery={setSearchQuery} serverIp={serverIp} setServerIp={setServerIp} ramGb={ramGb} setRamGb={setRamGb} account={account} awaitingCode={awaitingCode} authCodeInput={authCodeInput} setAuthCodeInput={setAuthCodeInput} signingIn={signingIn} onFinishLogin={handleFinishLogin} enabledMods={enabledMods} setEnabledMods={setEnabledMods} cosmetics={cosmetics} onToggleCosmetic={(k) => { const u = { ...cosmetics, [k]: !cosmetics[k] }; setCosmetics(u); saveCosmeticsAndTheme(u, themeIndex); }} friends={friends} friendInput={friendInput} setFriendInput={setFriendInput} onAddFriend={addFriend} onRemoveFriend={removeFriend} status={status} onLaunch={handleLaunch} ramMax={ramMax} loginUrl={loginUrl} progress={progress} running={running} />
-        <RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} />
+        <RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} serverIp={serverIp} setServerIp={setServerIp} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} />
       </div>
     </div>
   );

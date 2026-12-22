@@ -1,20 +1,97 @@
+@import "tailwindcss";
 
-@keyframes heroPan {
-  0%   { transform: scale(1.03) translate3d(0px, 0px, 0); }
-  50%  { transform: scale(1.10) translate3d(-10px, -6px, 0); }
-  100% { transform: scale(1.03) translate3d(0px, 0px, 0); }
+:root {
+  --t-main: #E11D48;
+  --t-light: #FB7185;
+  --t-dark: #9F1239;
+  --t-rgb: 225, 29, 72;
+  --t-surface: #0B0C10;
+  --t-panel: #11131A;
 }
 
-@keyframes shimmerSweep {
-  0%   { transform: translateX(-120%) skewX(-20deg); }
-  60%  { transform: translateX(220%) skewX(-20deg); }
-  100% { transform: translateX(220%) skewX(-20deg); }
+body {
+  background: radial-gradient(circle at 18% 0%, rgba(var(--t-rgb), 0.16), transparent 42%),
+              radial-gradient(circle at 85% 95%, rgba(var(--t-rgb), 0.12), transparent 45%),
+              #090A0E;
+  color: #F8FAFC;
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+  user-select: none;
+  overflow: hidden;
 }
 
-.animate-hero-pan {
-  animation: heroPan 18s ease-in-out infinite;
+.glass-panel {
+  background: rgba(17, 19, 26, 0.72);
+  backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
 }
 
-.animate-shimmer {
-  animation: shimmerSweep 3.5s ease-in-out infinite;
+.glass-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.015) 100%);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.07);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card:hover {
+  border-color: rgba(var(--t-rgb), 0.55);
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px -8px rgba(var(--t-rgb), 0.3), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-50%) scale(0.94) translateX(-6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(-50%) scale(1) translateX(0);
+  }
+}
+
+@keyframes fadeSlideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 12px 36px rgba(24, 216, 96, 0.42);
+  }
+  50% {
+    box-shadow: 0 16px 46px rgba(24, 216, 96, 0.68);
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-tab-in {
+  animation: fadeSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-float {
+  animation: floatSlow 3.6s ease-in-out infinite;
+}
+
+.animate-launch-glow {
+  animation: pulseGlow 2.8s ease-in-out infinite;
 }

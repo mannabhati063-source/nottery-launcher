@@ -1,13 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { SkinViewer, WalkingAnimation } from "skinview3d";
-import { RotateCw, Sparkles, Check, Trash2, Plus } from "lucide-react";
-import { Account, LoaderType, Tab, VERSIONS } from "../data/launcherData";
+import { RotateCw, Check, Trash2, Plus, MessageSquare, Send, Compass } from "lucide-react";
+import { Account, LoaderType, Tab } from "../data/launcherData";
 
 type Props = {
-  selectedVersion: string; setSelectedVersion: (v: string) => void; loader?: LoaderType;
+  selectedVersion: string; setSelectedVersion: (v: string) => void; loader?: LoaderType; serverIp?: string; setServerIp?: (ip: string) => void;
   account: Account | null; enabledMods: Record<string, boolean>;
-  launching: boolean; onLaunch: (v: string) => void; setTab: (t: Tab) => void;
+  launching: boolean; onLaunch: (v: string, overrideIp?: string) => void; setTab: (t: Tab) => void;
 };
 
 type SavedSkin = {
@@ -76,8 +76,7 @@ function SkinHeadThumb({ src }: { src: string }) {
   return <canvas ref={ref} width={28} height={28} className="w-7 h-7 rounded bg-black/50 shrink-0" />;
 }
 
-export function RightInspector({ selectedVersion, loader = "fabric", account, enabledMods, setTab }: Props) {
-  const ver = VERSIONS.find((v) => v.id === selectedVersion) ?? { id: selectedVersion, label: `Minecraft ${selectedVersion}`, sub: "Custom Version", tag: "CUSTOM", gradient: VERSIONS[0].gradient, desc: "Custom Minecraft release." };
+export function RightInspector({ selectedVersion, serverIp, setServerIp, account, launching, onLaunch }: Props) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const viewerRef = useRef<SkinViewer | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -97,6 +96,9 @@ export function RightInspector({ selectedVersion, loader = "fabric", account, en
   const [skinUrl, setSkinUrl] = useState<string>(() => savedSkins[0]?.dataUrl || createSteveSkinDataUrl());
   const [slim, setSlim] = useState<boolean>(false);
   const [skinMsg, setSkinMsg] = useState<string>("");
+  const [chatMsgs, setChatMsgs] = useState<{ from: string; text: string }[]>([{ from: "System", text: "Welcome to Nottery Quick Chat!" }]);
+  const [chatInput, setChatInput] = useState<string>("");
+  const [hoveredSrv, setHoveredSrv] = useState<"hypixel" | "minemen" | "solo" | null>(null);
 
   useEffect(() => {
     try {
@@ -203,7 +205,192 @@ export function RightInspector({ selectedVersion, loader = "fabric", account, en
   }
 
   return (
-    <aside className="w-64 bg-[var(--t-panel)] transition-colors duration-300 border-l border-white/[0.07] p-4 flex flex-col justify-between shrink-0 overflow-hidden">
+    <aside className="w-64 glass-panel transition-colors duration-300 border-l border-white/[0.07] p-3.5 flex flex-col justify-between shrink-0 overflow-hidden">
+      {/* Lunar-Style Crisp Vector Quick Connect Dock + Hover Preview Card */}
+      <div className="relative mb-2.5 shrink-0" onMouseLeave={() => setHoveredSrv(null)}>
+        <div className="flex items-center justify-between bg-[#0B0C10]/85 border border-white/[0.08] rounded-xl p-1">
+          {/* Hypixel Direct Launch */}
+          <button
+            type="button"
+            disabled={launching}
+            onMouseEnter={() => setHoveredSrv("hypixel")}
+            onClick={() => {
+              setServerIp?.("mc.hypixel.net");
+              onLaunch(selectedVersion, "mc.hypixel.net");
+            }}
+            className={`group flex-1 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 ${
+              serverIp === "mc.hypixel.net" ? "bg-amber-500/15 shadow-[inset_0_0_12px_rgba(245,158,11,0.25)]" : "hover:bg-white/[0.06]"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="w-5 h-5 transition-transform group-hover:scale-110">
+              <defs>
+                <linearGradient id="hypGold" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FDE047" />
+                  <stop offset="55%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#B45309" />
+                </linearGradient>
+              </defs>
+              <path fill="url(#hypGold)" d="M4 3h5v2H8v5h8V5h-1V3h5v2h-1v14h1v2h-5v-2h1v-6H8v6h1v2H4v-2h1V5H4V3z" />
+            </svg>
+          </button>
+
+          <div className="w-px h-4 bg-white/[0.08]" />
+
+          {/* Minemen Club Direct Launch */}
+          <button
+            type="button"
+            disabled={launching}
+            onMouseEnter={() => setHoveredSrv("minemen")}
+            onClick={() => {
+              setServerIp?.("na.minemen.club");
+              onLaunch(selectedVersion, "na.minemen.club");
+            }}
+            className={`group flex-1 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 ${
+              serverIp === "na.minemen.club" ? "bg-rose-500/15 shadow-[inset_0_0_12px_rgba(244,63,94,0.25)]" : "hover:bg-white/[0.06]"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="w-5 h-5 transition-transform group-hover:scale-110">
+              <defs>
+                <linearGradient id="mmcRed" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#FB7185" />
+                  <stop offset="55%" stopColor="#E11D48" />
+                  <stop offset="100%" stopColor="#9F1239" />
+                </linearGradient>
+              </defs>
+              <path fill="url(#mmcRed)" d="M3 4h4.2l4.8 7.2L16.8 4H21v16h-4v-9.2l-5 7.2-5-7.2V20H3V4z" />
+            </svg>
+          </button>
+
+          <div className="w-px h-4 bg-white/[0.08]" />
+
+          {/* Singleplayer / Main Menu Launch */}
+          <button
+            type="button"
+            disabled={launching}
+            onMouseEnter={() => setHoveredSrv("solo")}
+            onClick={() => {
+              setServerIp?.("");
+              onLaunch(selectedVersion, "");
+            }}
+            className={`group flex-1 h-8 rounded-lg flex items-center justify-center transition-all cursor-pointer disabled:opacity-50 ${
+              serverIp === "" ? "bg-sky-500/15 shadow-[inset_0_0_12px_rgba(56,189,248,0.25)]" : "hover:bg-white/[0.06]"
+            }`}
+          >
+            <Compass className="w-4 h-4 text-sky-400 transition-transform group-hover:scale-110" />
+          </button>
+        </div>
+
+        {/* Lunar-Style Floating Server Hover Card */}
+        {hoveredSrv && (() => {
+          const info =
+            hoveredSrv === "hypixel"
+              ? {
+                  title: "Hypixel",
+                  ip: "mc.hypixel.net",
+                  grad: "from-amber-500/40 via-orange-600/25 to-[#12141B]",
+                  badge: "bg-amber-500/20 text-amber-300 border-amber-400/30",
+                  tag: "BEDWARS · SKYWARS",
+                }
+              : hoveredSrv === "minemen"
+              ? {
+                  title: "Minemen Club",
+                  ip: "na.minemen.club",
+                  grad: "from-rose-600/45 via-red-700/25 to-[#12141B]",
+                  badge: "bg-rose-500/20 text-rose-300 border-rose-400/30",
+                  tag: "PRACTICE PVP · 1.8 / MODERN",
+                }
+              : {
+                  title: "Singleplayer / Solo",
+                  ip: "Main Menu & Worlds",
+                  grad: "from-sky-500/40 via-indigo-600/25 to-[#12141B]",
+                  badge: "bg-sky-500/20 text-sky-300 border-sky-400/30",
+                  tag: "INSTANT LAUNCH",
+                };
+          return (
+            <div
+              onClick={() => {
+                setServerIp?.(hoveredSrv === "hypixel" ? "mc.hypixel.net" : hoveredSrv === "minemen" ? "na.minemen.club" : "");
+                onLaunch(selectedVersion, hoveredSrv === "hypixel" ? "mc.hypixel.net" : hoveredSrv === "minemen" ? "na.minemen.club" : "");
+              }}
+              className="animate-tab-in absolute right-0 top-full mt-2 z-50 w-60 rounded-2xl overflow-hidden bg-[#12141B]/95 backdrop-blur-xl border border-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.9)] cursor-pointer transition-all"
+            >
+              <div className={`relative h-24 bg-gradient-to-br ${info.grad} p-3 flex flex-col justify-between overflow-hidden`}>
+                {hoveredSrv === "hypixel" && (
+                  <svg viewBox="0 0 240 96" shapeRendering="crispEdges" className="absolute inset-0 w-full h-full pointer-events-none">
+                    {/* Floating Voxel Sky Island */}
+                    <rect x="135" y="42" width="76" height="8" fill="#4ADE80" fillOpacity="0.65" />
+                    <rect x="142" y="50" width="62" height="10" fill="#92400E" fillOpacity="0.7" />
+                    <rect x="152" y="60" width="42" height="10" fill="#78350F" fillOpacity="0.65" />
+                    <rect x="164" y="70" width="18" height="8" fill="#57534E" fillOpacity="0.6" />
+                    {/* Voxel BedWars Bed & Gold Block */}
+                    <rect x="148" y="34" width="22" height="8" fill="#EF4444" fillOpacity="0.85" />
+                    <rect x="148" y="34" width="7" height="8" fill="#F8FAFC" fillOpacity="0.9" />
+                    <rect x="182" y="30" width="12" height="12" fill="#FBBF24" fillOpacity="0.85" />
+                    <rect x="184" y="32" width="4" height="4" fill="#FEF08A" fillOpacity="0.9" />
+                  </svg>
+                )}
+                {hoveredSrv === "minemen" && (
+                  <svg viewBox="0 0 240 96" shapeRendering="crispEdges" className="absolute inset-0 w-full h-full pointer-events-none">
+                    {/* Pixel Diamond Sword 1 */}
+                    <rect x="150" y="18" width="6" height="6" fill="#38BDF8" />
+                    <rect x="156" y="24" width="6" height="6" fill="#38BDF8" />
+                    <rect x="162" y="30" width="6" height="6" fill="#7DD3FC" />
+                    <rect x="168" y="36" width="6" height="6" fill="#38BDF8" />
+                    <rect x="174" y="42" width="6" height="6" fill="#0284C7" />
+                    <rect x="168" y="48" width="18" height="5" fill="#FBBF24" />
+                    <rect x="180" y="53" width="6" height="8" fill="#78350F" />
+                    {/* Pixel Netherite/Crimson Sword 2 */}
+                    <rect x="204" y="18" width="6" height="6" fill="#FB7185" />
+                    <rect x="198" y="24" width="6" height="6" fill="#FB7185" />
+                    <rect x="192" y="30" width="6" height="6" fill="#FDA4AF" />
+                    <rect x="186" y="36" width="6" height="6" fill="#E11D48" />
+                    <rect x="180" y="42" width="6" height="6" fill="#9F1239" />
+                    <rect x="174" y="48" width="18" height="5" fill="#FBBF24" />
+                    <rect x="174" y="53" width="6" height="8" fill="#78350F" />
+                    {/* Pixel PvP Hearts */}
+                    <rect x="142" y="58" width="10" height="8" fill="#EF4444" fillOpacity="0.7" />
+                    <rect x="206" y="58" width="10" height="8" fill="#EF4444" fillOpacity="0.7" />
+                  </svg>
+                )}
+                {hoveredSrv === "solo" && (
+                  <svg viewBox="0 0 240 96" shapeRendering="crispEdges" className="absolute inset-0 w-full h-full pointer-events-none">
+                    {/* Ground Grass & Dirt */}
+                    <rect x="130" y="68" width="96" height="6" fill="#4ADE80" fillOpacity="0.65" />
+                    <rect x="130" y="74" width="96" height="16" fill="#78350F" fillOpacity="0.65" />
+                    {/* Voxel Oak Tree */}
+                    <rect x="186" y="44" width="8" height="24" fill="#92400E" fillOpacity="0.85" />
+                    <rect x="172" y="28" width="36" height="16" fill="#22C55E" fillOpacity="0.65" />
+                    <rect x="178" y="18" width="24" height="10" fill="#4ADE80" fillOpacity="0.75" />
+                    {/* Crafting Table Block */}
+                    <rect x="148" y="52" width="16" height="16" fill="#B45309" fillOpacity="0.85" />
+                    <rect x="148" y="52" width="16" height="4" fill="#D97706" fillOpacity="0.95" />
+                  </svg>
+                )}
+                <span className={`relative z-10 self-start px-2 py-0.5 rounded border text-[8px] font-black tracking-wider ${info.badge}`}>
+                  {info.tag}
+                </span>
+                <div className="relative z-10 text-[10px] font-mono text-white/80">{info.ip}</div>
+              </div>
+              <div className="p-2.5 bg-[#0E1015] flex items-center gap-2.5 border-t border-white/[0.08]">
+                <div className="w-8 h-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center shrink-0">
+                  {hoveredSrv === "hypixel" ? (
+                    <span className="font-black text-amber-400 text-sm">H</span>
+                  ) : hoveredSrv === "minemen" ? (
+                    <span className="font-black text-rose-400 text-sm">M</span>
+                  ) : (
+                    <Compass className="w-4 h-4 text-sky-400" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-xs font-extrabold text-white truncate">{info.title}</div>
+                  <div className="text-[10px] font-bold text-[#4ADE80]">Click to play · MC {selectedVersion}</div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
       <div className="space-y-2.5 flex-1 min-h-0 flex flex-col">
         <div className="flex items-center justify-between">
           <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Skin Wardrobe</span>
@@ -277,21 +464,44 @@ export function RightInspector({ selectedVersion, loader = "fabric", account, en
         {skinMsg && <div className="text-[10px] text-center text-slate-400 leading-tight truncate">{skinMsg}</div>}
       </div>
 
-      <div className="space-y-2.5 pt-3 mt-2 border-t border-white/[0.07] shrink-0">
+      {/* Quick Chat Panel */}
+      <div className="pt-2.5 mt-2 border-t border-white/[0.08] shrink-0 flex flex-col gap-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs font-extrabold text-white">{ver.label}</span>
-          <div className="flex items-center gap-1">
-            <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] font-bold text-slate-300 uppercase">{loader}</span>
-            {enabledMods.sodium && <span className="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] font-bold text-slate-300">Sodium</span>}
-          </div>
+          <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 flex items-center gap-1.5">
+            <MessageSquare className="w-3 h-3 text-[#4ADE80]" /> Quick Chat
+          </span>
+          <span className="text-[9px] font-bold text-[#4ADE80]">● ONLINE</span>
         </div>
-
-        <button
-          onClick={() => setTab("MODS")}
-          className="w-full py-2 rounded-xl bg-[#181A20] hover:bg-white/[0.06] border border-white/[0.08] text-[11px] font-bold text-slate-300 hover:text-white flex items-center justify-center gap-1.5 transition"
+        <div className="h-24 overflow-y-auto rounded-xl bg-[#0B0C10]/85 border border-white/[0.07] p-2 space-y-1.5 text-[11px]">
+          {chatMsgs.map((m, idx) => (
+            <div key={idx} className="leading-snug">
+              <span className="font-bold text-[var(--t-light)]">{m.from}: </span>
+              <span className="text-slate-300">{m.text}</span>
+            </div>
+          ))}
+        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!chatInput.trim()) return;
+            setChatMsgs((prev) => [...prev.slice(-15), { from: account?.username || "You", text: chatInput.trim() }]);
+            setChatInput("");
+          }}
+          className="flex items-center gap-1.5"
         >
-          <Sparkles className="w-3.5 h-3.5 text-[var(--t-main)]" /> Browse Modrinth
-        </button>
+          <input
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            placeholder="Message friends..."
+            className="flex-1 min-w-0 bg-[#0B0C10] border border-white/10 rounded-lg px-2.5 py-1.5 text-[11px] text-white placeholder:text-slate-500 focus:outline-none focus:border-[var(--t-main)]"
+          />
+          <button
+            type="submit"
+            className="p-1.5 rounded-lg bg-[var(--t-main)] text-white hover:brightness-110 transition shrink-0"
+          >
+            <Send className="w-3 h-3" />
+          </button>
+        </form>
       </div>
     </aside>
   );
