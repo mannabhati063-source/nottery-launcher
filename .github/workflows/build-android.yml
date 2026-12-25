@@ -46,3 +46,15 @@ jobs:
         with:
           name: nottery-launcher-android
           path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+
+      - name: Sign Android APK
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
+          keytool -genkey -v -keystore /tmp/nottery.keystore -storepass android -alias nottery -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Nottery,O=Nottery,C=US"
+          "$APKSIGNER" sign --ks /tmp/nottery.keystore --ks-pass pass:android --key-pass pass:android --out nottery-launcher-android.apk $(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -n 1)
+
+      - name: Publish APK to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: nottery-launcher-android.apk

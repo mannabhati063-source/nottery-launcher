@@ -1,3 +1,5 @@
+#[cfg(target_os = "android")]
+mod android_mc;
 #[cfg(not(target_os = "android"))]
 use lyceris::auth::{
     microsoft::{authenticate, create_link, refresh},
@@ -909,12 +911,26 @@ async fn launch_inner(
                 let _ = save_account(&account);
             }
         }
-        emit_progress(app, "Preparing Android runtime handoff", 95);
+        let prep = android_mc::prepare_android_minecraft(
+            &client,
+            &base_dir,
+            &version,
+            &loader_norm,
+
+            |stage, pct| emit_progress(app, stage, pct),
+        ).await?;
+
+        emit_progress(app, "Preparing Android runtime handoff", 96);
         let handoff = serde_json::json!({
             "version": version,
             "loader": loader_norm,
             "ramMb": ram_gb.max(1) * 1024,
             "gameDir": base_dir.to_string_lossy().to_string(),
+            "assetsDir": prep.assets_dir,
+            "assetIndex": prep.asset_index,
+            "versionType": prep.version_type,
+            "mainClass": prep.main_class,
+            "classpath": prep.classpath,
             "serverIp": server_ip.trim(),
             "username": account.username,
             "uuid": account.uuid,
