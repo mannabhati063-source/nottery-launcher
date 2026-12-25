@@ -197,6 +197,7 @@ fn start_microsoft_login() -> Result<String, String> {
     Ok(url)
 }
 
+#[cfg(not(target_os = "android"))]
 #[command]
 async fn finish_microsoft_login(code_or_url: String) -> Result<PublicAccount, String> {
     let trimmed = code_or_url.trim();
@@ -229,7 +230,7 @@ async fn finish_microsoft_login(code_or_url: String) -> Result<PublicAccount, St
     save_account(&saved)?;
     Ok(PublicAccount::from(&saved))
 }
-#[cfg(all())]
+
 
 // ───────────────────────── settings ─────────────────────────
 
