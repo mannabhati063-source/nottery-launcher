@@ -178,15 +178,104 @@ fn logout_account() -> Result<(), String> {
 }
 
 #[cfg(target_os = "android")]
-#[command]
-fn start_microsoft_login() -> Result<String, String> {
-    Ok("https://live.com".to_string())
+async fn android_exchange_ms_token(client: &reqwest::Client, grant_type: &str, token_or_code: &str) -> Result<(String, String), String> {
+    let mut form = vec![
+        ("client_id", "00000000402b5328"),
+        ("grant_type", grant_type),
+        ("redirect_uri", "https://login.live.com/oauth20_desktop.srf"),
+        ("scope", "service::user.auth.xboxlive.com::MBI_SSL"),
+    ];
+    if grant_type == "authorization_code" {
+        form.push(("code", token_or_code));
+    } else {
+        form.push(("refresh_token", token_or_code));
+    }
+    let resp: serde_json::Value = client
+        .post("https://login.live.com/oauth20_token.srf")
+        .form(&form)
+        .send().await.map_err(|e| friendly(&e.to_string()))?
+        .json().await.map_err(|e| e.to_string())?;
+    if let Some(err) = resp["error_description"].as_str() {
+        return Err(friendly(err));
+    }
+    let access = resp["access_token"].as_str().ok_or("Missing MS access_token")?.to_string();
+    let refresh = resp["refresh_token"].as_str().ok_or("Missing MS refresh_token")?.to_string();
+    Ok((access, refresh))
+}
+
+#[cfg(target_os = "android")]
+async fn android_complete_mc_auth(client: &reqwest::Client, ms_access: &str, ms_refresh: &str) -> Result<SavedAccount, String> {
+    let xbl: serde_json::Value = client
+        .post("https://user.auth.xboxlive.com/user/authenticate")
+        .json(&serde_json::json!({
+            "Properties": { "AuthMethod": "RPS", "SiteName": "user.auth.xboxlive.com", "RpsTicket": format!("d={}", ms_access) },
+            "RelyingParty": "http://xboxlive.com",
+            "TokenType": "JWT"
+        }))
+        .send().await.map_err(|e| friendly(&e.to_string()))?
+        .json().await.map_err(|e| e.to_string())?;
+    let xbl_token = xbl["Token"].as_str().ok_or("Xbox Live auth failed")?.to_string();
+    let uhs = xbl["DisplayClaims"]["xui"][0]["uhs"].as_str().ok_or("Missing Xbox uhs")?.to_string();
+
+    let xsts: serde_json::Value = client
+        .post("https://xsts.auth.xboxlive.com/xsts/authorize")
+        .json(&serde_json::json!({
+            "Properties": { "SandboxId": "RETAIL", "UserTokens": [xbl_token] },
+            "RelyingParty": "rp://https://minecraftservices.com",
+            "TokenType": "JWT"
+        }))
+        .send().await.map_err(|e| friendly(&e.to_string()))?
+        .json().await.map_err(|e| e.to_string())?;
+    let xsts_token = xsts["Token"].as_str().ok_or_else(|| friendly("xsts authorization failed"))?.to_string();
+
+    let mc_login: serde_json::Value = client
+        .post("https://api.minecraftservices.com/authentication/login_with_xbox")
+        .json(&serde_json::json!({ "identityToken": format!("XBL3.0 x={};{}", uhs, xsts_token) }))
+        .send().await.map_err(|e| friendly(&e.to_string()))?
+        .json().await.map_err(|e| e.to_string())?;
+    let mc_token = mc_login["access_token"].as_str().ok_or("Minecraft login failed")?.to_string();
+
+    let profile: serde_json::Value = client
+        .get("https://api.minecraftservices.com/minecraft/profile")
+        .bearer_auth(&mc_token)
+        .send().await.map_err(|e| friendly(&e.to_string()))?
+        .json().await.map_err(|e| e.to_string())?;
+    let username = profile["name"].as_str().ok_or_else(|| friendly("This Microsoft account doesn't own Minecraft: Java Edition."))?.to_string();
+    let uuid = profile["id"].as_str().ok_or("Missing Minecraft UUID")?.to_string();
+
+    Ok(SavedAccount {
+        username,
+        uuid,
+        xuid: uhs,
+        access_token: mc_token,
+        refresh_token: ms_refresh.to_string(),
+    })
 }
 
 #[cfg(target_os = "android")]
 #[command]
-async fn finish_microsoft_login(_code_or_url: String) -> Result<PublicAccount, String> {
-    Err("Android OAuth exchange is being wired to Kotlin next".to_string())
+fn start_microsoft_login() -> Result<String, String> {
+    Ok("https://login.live.com/oauth20_authorize.srf?client_id=00000000402b5328&response_type=code&scope=service%3A%3Auser.auth.xboxlive.com%3A%3AMBI_SSL&redirect_uri=https%3A%2F%2Flogin.live.com%2Foauth20_desktop.srf".to_string())
+}
+
+#[cfg(target_os = "android")]
+#[command]
+async fn finish_microsoft_login(code_or_url: String) -> Result<PublicAccount, String> {
+    let trimmed = code_or_url.trim();
+    let code = if let Some(idx) = trimmed.find("code=") {
+        let after = &trimmed[idx + 5..];
+        after.split('&').next().unwrap_or(after).to_string()
+    } else {
+        trimmed.to_string()
+    };
+    if code.is_empty() {
+        return Err("Please paste the redirect URL or code from your browser".to_string());
+    }
+    let client = reqwest::Client::new();
+    let (ms_access, ms_refresh) = android_exchange_ms_token(&client, "authorization_code", &code).await?;
+    let saved = android_complete_mc_auth(&client, &ms_access, &ms_refresh).await?;
+    save_account(&saved)?;
+    Ok(PublicAccount::from(&saved))
 }
 
 #[cfg(not(target_os = "android"))]
@@ -814,7 +903,12 @@ async fn launch_inner(
     let username = account.username.clone();
     #[cfg(target_os = "android")]
     {
-        let _ = (&account, &client);
+        if let Ok((ms_acc, ms_ref)) = android_exchange_ms_token(&client, "refresh_token", &account.refresh_token).await {
+            if let Ok(fresh) = android_complete_mc_auth(&client, &ms_acc, &ms_ref).await {
+                account = fresh;
+                let _ = save_account(&account);
+            }
+        }
         emit_progress(app, "Preparing Android runtime handoff", 95);
         let handoff = serde_json::json!({
             "version": version,
@@ -822,7 +916,9 @@ async fn launch_inner(
             "ramMb": ram_gb.max(1) * 1024,
             "gameDir": base_dir.to_string_lossy().to_string(),
             "serverIp": server_ip.trim(),
-            "username": username,
+            "username": account.username,
+            "uuid": account.uuid,
+            "accessToken": account.access_token,
         });
         let handoff_path = data_root()?.join("launch_request.json");
         fs::write(&handoff_path, serde_json::to_string_pretty(&handoff).unwrap_or_default())
