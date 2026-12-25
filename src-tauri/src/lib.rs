@@ -43,9 +43,11 @@ fn now_secs() -> u64 {
 }
 
 fn data_root() -> Result<PathBuf, String> {
-    let dir = dirs::data_dir()
-        .ok_or("Could not locate OS data directory")?
-        .join("nottery-client");
+    #[cfg(target_os = "android")]
+    let base = PathBuf::from("/data/user/0/com.nottery.launcher/files");
+    #[cfg(not(target_os = "android"))]
+    let base = dirs::data_dir().ok_or("Could not locate OS data directory")?;
+    let dir = base.join("nottery-client");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     Ok(dir)
 }
@@ -64,17 +66,25 @@ fn log_line(msg: &str) {
 }
 
 fn open_target<S: AsRef<std::ffi::OsStr>>(target: S) -> Result<(), String> {
-    #[cfg(target_os = "linux")]
-    let prog = "xdg-open";
-    #[cfg(target_os = "windows")]
-    let prog = "explorer";
-    #[cfg(target_os = "macos")]
-    let prog = "open";
-    std::process::Command::new(prog)
-        .arg(target)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    #[cfg(target_os = "android")]
+    {
+        let _ = target;
+        return Ok(());
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        #[cfg(target_os = "linux")]
+        let prog = "xdg-open";
+        #[cfg(target_os = "windows")]
+        let prog = "explorer";
+        #[cfg(target_os = "macos")]
+        let prog = "open";
+        std::process::Command::new(prog)
+            .arg(target)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
 }
 
 // Turns raw errors into something a player can act on. The raw text is always logged.
@@ -808,7 +818,8 @@ async fn launch_inner(
 
     emit_progress(app, &format!("Resolving {} loader", loader_norm), 48);
     let emitter = Emitter::default();
-    let mut child = if loader_norm != "vanilla" {
+    let instance_dir_str = base_dir.to_string_lossy().to_string();
+    let config = if loader_norm != "vanilla" {
         let loader_ver = resolve_loader_version(&client, &loader_norm, &version).await?;
         let boxed_loader: Box<dyn Loader> = match loader_norm.as_str() {
             "quilt" => Box::new(Quilt(loader_ver)),
@@ -816,45 +827,65 @@ async fn launch_inner(
             "neoforge" => Box::new(NeoForge(loader_ver)),
             _ => Box::new(Fabric(loader_ver)),
         };
-        let config = ConfigBuilder::new(base_dir, version.clone(), auth)
+        let cfg = ConfigBuilder::new(base_dir, version.clone(), auth)
             .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
             .custom_args(extra_args)
             .loader(boxed_loader)
             .build();
         emit_progress(app, "Installing Minecraft (first run can take a few minutes)", 55);
-        install(&config, Some(&emitter))
+        install(&cfg, Some(&emitter))
             .await
             .map_err(|e| format!("Install failed: {:?}", e))?;
-        emit_progress(app, "Starting game", 95);
-        launch(&config, Some(&emitter))
-            .await
-            .map_err(|e| format!("Launch failed: {:?}", e))?
+        cfg
     } else {
-        let config = ConfigBuilder::new(base_dir, version.clone(), auth)
+        let cfg = ConfigBuilder::new(base_dir, version.clone(), auth)
             .memory(Memory::Gigabyte(ram_gb.max(1) as u16))
             .custom_args(extra_args)
             .build();
         emit_progress(app, "Installing Vanilla Minecraft", 55);
-        install(&config, Some(&emitter))
+        install(&cfg, Some(&emitter))
             .await
             .map_err(|e| format!("Install failed: {:?}", e))?;
-        emit_progress(app, "Starting game", 95);
-        launch(&config, Some(&emitter))
-            .await
-            .map_err(|e| format!("Launch failed: {:?}", e))?
+        cfg
     };
 
-    log_line(&format!("launched {} as {}", version, username));
-    emit_progress(app, "Running", 100);
-
-    let app_for_exit = app.clone();
-    tauri::async_runtime::spawn(async move {
-        let status = child.wait();
+    #[cfg(target_os = "android")]
+    {
+        emit_progress(app, "Preparing Android runtime handoff", 95);
+        let handoff = serde_json::json!({
+            "version": version,
+            "loader": loader_norm,
+            "ramMb": ram_gb.max(1) * 1024,
+            "gameDir": instance_dir_str,
+            "serverIp": ip,
+            "username": username,
+        });
+        let handoff_path = data_root()?.join("launch_request.json");
+        fs::write(&handoff_path, serde_json::to_string_pretty(&handoff).unwrap_or_default())
+            .map_err(|e| e.to_string())?;
         RUNNING.store(false, Ordering::SeqCst);
-        let code = status.await.ok().and_then(|s| s.code());
-        log_line(&format!("game exited with code {:?}", code));
-        let _ = app_for_exit.emit("game-exit", GameExit { code });
-    });
+        emit_progress(app, "Ready for Android runtime", 100);
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
+        emit_progress(app, "Starting game", 95);
+        let mut child = launch(&config, Some(&emitter))
+            .await
+            .map_err(|e| format!("Launch failed: {:?}", e))?;
+
+        log_line(&format!("launched {} as {}", version, username));
+        emit_progress(app, "Running", 100);
+
+        let app_for_exit = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let status = child.wait();
+            RUNNING.store(false, Ordering::SeqCst);
+            let code = status.await.ok().and_then(|s| s.code());
+            log_line(&format!("game exited with code {:?}", code));
+            let _ = app_for_exit.emit("game-exit", GameExit { code });
+        });
+    }
 
     let mut msg = format!("Launched Nottery {} as {}!", version, username);
     if !warnings.is_empty() {

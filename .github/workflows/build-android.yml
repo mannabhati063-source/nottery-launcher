@@ -22,20 +22,27 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Build Web UI & Sync Capacitor
-        run: |
-          npm install
-          npm run build
-          npx cap sync android
+      - name: Setup Rust with Android aarch64 target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
 
-      - name: Build Debug APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: setup-ndk
+        with:
+          ndk-version: r27c
+
+      - name: Install Frontend Dependencies
+        run: npm install
+
+      - name: Build Tauri Android APK (aarch64)
+        env:
+          NDK_HOME: ${{ steps.setup-ndk.outputs.ndk-path }}
+        run: npx tauri android build --apk --target aarch64
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: nottery-launcher-debug
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: nottery-launcher-android
+          path: src-tauri/gen/android/app/build/outputs/apk/universal/debug/*.apk
