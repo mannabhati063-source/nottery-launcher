@@ -149,7 +149,7 @@ export default function App() {
 
   return (
     <div style={{ "--t-main": activeTheme.primary, "--t-light": activeTheme.light, "--t-dark": activeTheme.dark, "--t-rgb": activeTheme.rgb, "--t-surface": activeTheme.surface, "--t-panel": activeTheme.panel } as React.CSSProperties} className="h-screen bg-[#121316] text-slate-100 flex flex-col select-none font-sans overflow-hidden border border-white/10">
-      <header data-tauri-drag-region className="h-11 px-3.5 bg-[#0E0F12] border-b border-white/[0.07] flex items-center justify-between shrink-0 z-20">
+      <header data-tauri-drag-region className="h-12 lg:h-11 px-3.5 bg-[#0E0F12] border-b border-white/[0.07] flex items-center justify-between shrink-0 z-20">
         <div data-tauri-drag-region className="flex items-center gap-2.5">
           <img
             src="/icon.png"
@@ -185,7 +185,7 @@ export default function App() {
       </header>
 
       <div className="flex-1 flex min-h-0">
-        <aside className="w-14 bg-[#0E0F12] border-r border-white/[0.07] py-3 flex flex-col items-center justify-between shrink-0">
+        <aside className="w-16 lg:w-14 bg-[#0E0F12] border-r border-white/[0.07] py-2.5 lg:py-3 flex flex-col items-center justify-between shrink-0">
           <div className="space-y-2 flex flex-col items-center w-full">
             {navItems.map((item) => {
               const Icon = item.icon;
@@ -206,7 +206,7 @@ export default function App() {
         </aside>
 
         <CenterWorkspace tab={tab} selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} setLoader={setLoader} searchQuery={searchQuery} setSearchQuery={setSearchQuery} serverIp={serverIp} setServerIp={setServerIp} ramGb={ramGb} setRamGb={setRamGb} account={account} awaitingCode={awaitingCode} authCodeInput={authCodeInput} setAuthCodeInput={setAuthCodeInput} signingIn={signingIn} onFinishLogin={handleFinishLogin} enabledMods={enabledMods} setEnabledMods={setEnabledMods} cosmetics={cosmetics} onToggleCosmetic={(k) => { const u = { ...cosmetics, [k]: !cosmetics[k] }; setCosmetics(u); saveCosmeticsAndTheme(u, themeIndex); }} friends={friends} friendInput={friendInput} setFriendInput={setFriendInput} onAddFriend={addFriend} onRemoveFriend={removeFriend} status={status} onLaunch={handleLaunch} ramMax={ramMax} loginUrl={loginUrl} progress={progress} running={running} />
-        <RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} serverIp={serverIp} setServerIp={setServerIp} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} />
+        <div className="hidden lg:flex h-full"><RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} serverIp={serverIp} setServerIp={setServerIp} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} /></div>
       </div>
     </div>
   );
