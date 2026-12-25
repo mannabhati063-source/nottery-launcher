@@ -206,7 +206,7 @@ export default function App() {
         </aside>
 
         <CenterWorkspace tab={tab} selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} setLoader={setLoader} searchQuery={searchQuery} setSearchQuery={setSearchQuery} serverIp={serverIp} setServerIp={setServerIp} ramGb={ramGb} setRamGb={setRamGb} account={account} awaitingCode={awaitingCode} authCodeInput={authCodeInput} setAuthCodeInput={setAuthCodeInput} signingIn={signingIn} onFinishLogin={handleFinishLogin} enabledMods={enabledMods} setEnabledMods={setEnabledMods} cosmetics={cosmetics} onToggleCosmetic={(k) => { const u = { ...cosmetics, [k]: !cosmetics[k] }; setCosmetics(u); saveCosmeticsAndTheme(u, themeIndex); }} friends={friends} friendInput={friendInput} setFriendInput={setFriendInput} onAddFriend={addFriend} onRemoveFriend={removeFriend} status={status} onLaunch={handleLaunch} ramMax={ramMax} loginUrl={loginUrl} progress={progress} running={running} />
-        <div className="hidden lg:flex h-full"><RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} serverIp={serverIp} setServerIp={setServerIp} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} /></div>
+        {!navigator.userAgent.includes("Android") && <RightInspector selectedVersion={selectedVersion} setSelectedVersion={setSelectedVersion} loader={loader} serverIp={serverIp} setServerIp={setServerIp} account={account} enabledMods={enabledMods} launching={launching || running} onLaunch={handleLaunch} setTab={setTab} />}
       </div>
     </div>
   );
