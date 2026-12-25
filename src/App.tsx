@@ -175,10 +175,12 @@ export default function App() {
           ) : (
             <button onClick={handleStartLogin} className="text-[11px] font-bold px-3 py-1 rounded-md bg-white/[0.07] hover:bg-white/[0.12] border border-white/10 text-white transition">Click to Login ▾</button>
           )}
-          <div className="flex items-center gap-0.5 pl-1 border-l border-white/10">
-            <button onClick={() => getCurrentWindow().minimize()} aria-label="Minimize" className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-white/10 transition"><Minus className="w-3.5 h-3.5" /></button>
-            <button onClick={() => getCurrentWindow().close()} aria-label="Close" className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-[var(--t-main)] transition"><X className="w-3.5 h-3.5" /></button>
-          </div>
+          {!navigator.userAgent.includes("Android") && (
+            <div className="flex items-center gap-0.5 pl-1 border-l border-white/10">
+              <button onClick={() => getCurrentWindow().minimize()} aria-label="Minimize" className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-white/10 transition"><Minus className="w-3.5 h-3.5" /></button>
+              <button onClick={() => getCurrentWindow().close()} aria-label="Close" className="p-1.5 rounded text-slate-400 hover:text-white hover:bg-[var(--t-main)] transition"><X className="w-3.5 h-3.5" /></button>
+            </div>
+          )}
         </div>
       </header>
 

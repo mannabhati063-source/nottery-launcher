@@ -331,25 +331,92 @@ export function CenterWorkspace(p: Props) {
           </div>
         )}
 
-        {p.tab === "SETTINGS" && (
-          <div className="space-y-3">
-            <div className="glass-card border border-white/[0.08] rounded-xl p-4">
-              <div className="flex justify-between text-xs mb-2"><span className="text-slate-300 font-bold flex items-center gap-1.5"><MemoryStick className="w-4 h-4 text-[var(--t-main)]" /> ALLOCATED MEMORY (RAM)</span><span className="text-white font-black">{p.ramGb} GB</span></div>
-              <input type="range" min={1} max={p.ramMax} value={p.ramGb} onChange={(e) => p.setRamGb(Number(e.target.value))} className="w-full accent-[var(--t-main)]" />
+        {p.tab === "SETTINGS" && (() => {
+          const isAndroid = typeof navigator !== "undefined" && navigator.userAgent.includes("Android");
+          const mobCfg = (() => {
+            try { return JSON.parse(localStorage.getItem("nottery_mobile_cfg") || "{}"); } catch { return {}; }
+          })();
+          const saveMob = (patch: Record<string, unknown>) => {
+            const next = { renderer: "auto", resScale: 100, touchScale: 100, touchOpacity: 75, javaVer: "auto", ...mobCfg, ...patch };
+            localStorage.setItem("nottery_mobile_cfg", JSON.stringify(next));
+          };
+          return (
+            <div className="space-y-3">
+              <div className="glass-card border border-white/[0.08] rounded-xl p-3.5">
+                <div className="flex justify-between text-xs mb-1.5">
+                  <span className="text-slate-300 font-bold flex items-center gap-1.5"><MemoryStick className="w-4 h-4 text-[var(--t-main)]" /> ALLOCATED MEMORY (RAM)</span>
+                  <span className="text-white font-black">{p.ramGb} GB {isAndroid ? "(Safe Mobile Cap)" : ""}</span>
+                </div>
+                <input type="range" min={1} max={isAndroid ? Math.min(p.ramMax, 4) : p.ramMax} value={p.ramGb} onChange={(e) => p.setRamGb(Number(e.target.value))} className="w-full accent-[var(--t-main)]" />
+              </div>
+
+              {isAndroid ? (
+                <>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="glass-card border border-white/[0.08] rounded-xl p-3">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">Graphics Renderer</div>
+                      <select
+                        defaultValue={mobCfg.renderer || "auto"}
+                        onChange={(e) => saveMob({ renderer: e.target.value })}
+                        className="w-full bg-[#0B0C10] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[var(--t-main)]"
+                      >
+                        <option value="auto">Auto (GL4ES 1.8 / MGlues 1.21)</option>
+                        <option value="gl4es">GL4ES (Best for 1.8.9 PvP)</option>
+                        <option value="mobileglues">Mobile Glues (Fast 1.21+)</option>
+                        <option value="zink">Zink (Vulkan Translator)</option>
+                        <option value="angle">ANGLE (Compatibility)</option>
+                      </select>
+                    </div>
+                    <div className="glass-card border border-white/[0.08] rounded-xl p-3">
+                      <div className="text-[10px] font-black uppercase tracking-wider text-slate-400 mb-1.5">Java Runtime (ARM64)</div>
+                      <select
+                        defaultValue={mobCfg.javaVer || "auto"}
+                        onChange={(e) => saveMob({ javaVer: e.target.value })}
+                        className="w-full bg-[#0B0C10] border border-white/10 rounded-lg px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-[var(--t-main)]"
+                      >
+                        <option value="auto">Auto (JRE 8 / JRE 21)</option>
+                        <option value="8">OpenJDK 8 (1.8.9)</option>
+                        <option value="17">OpenJDK 17 (1.17–1.20.4)</option>
+                        <option value="21">OpenJDK 21 (1.20.5–1.21.11)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="glass-card border border-white/[0.08] rounded-xl p-3">
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="text-slate-300 font-bold">3D Resolution Scale</span>
+                        <span className="text-white font-black">{mobCfg.resScale || 100}%</span>
+                      </div>
+                      <input type="range" min={50} max={100} step={5} defaultValue={mobCfg.resScale || 100} onChange={(e) => saveMob({ resScale: Number(e.target.value) })} className="w-full accent-[var(--t-main)]" />
+                    </div>
+                    <div className="glass-card border border-white/[0.08] rounded-xl p-3">
+                      <div className="flex justify-between text-[11px] mb-1">
+                        <span className="text-slate-300 font-bold">Touch Button Scale</span>
+                        <span className="text-white font-black">{mobCfg.touchScale || 100}%</span>
+                      </div>
+                      <input type="range" min={70} max={150} step={5} defaultValue={mobCfg.touchScale || 100} onChange={(e) => saveMob({ touchScale: Number(e.target.value) })} className="w-full accent-[var(--t-main)]" />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <button onClick={() => invoke("open_instance_folder", { version: p.selectedVersion })} className="w-full py-2.5 rounded-xl glass-card hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
+                    <FolderOpen className="w-4 h-4 text-[var(--t-main)]" /> Open Instance Folder ({p.selectedVersion})
+                  </button>
+                  <div className="grid grid-cols-2 gap-3">
+                    <button onClick={() => invoke("open_logs_folder", { version: p.selectedVersion })} className="py-2.5 rounded-xl glass-card hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
+                      <FileText className="w-4 h-4 text-[var(--t-main)]" /> Game logs
+                    </button>
+                    <button onClick={() => invoke("open_launcher_data")} className="py-2.5 rounded-xl glass-card hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
+                      <Terminal className="w-4 h-4 text-[var(--t-main)]" /> Launcher log
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
-            <button onClick={() => invoke("open_instance_folder", { version: p.selectedVersion })} className="w-full py-2.5 rounded-xl glass-card hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
-              <FolderOpen className="w-4 h-4 text-[var(--t-main)]" /> Open Instance Folder ({p.selectedVersion})
-            </button>
-            <div className="grid grid-cols-2 gap-3">
-              <button onClick={() => invoke("open_logs_folder", { version: p.selectedVersion })} className="py-2.5 rounded-xl glass-card hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
-                <FileText className="w-4 h-4 text-[var(--t-main)]" /> Game logs
-              </button>
-              <button onClick={() => invoke("open_launcher_data")} className="py-2.5 rounded-xl glass-card hover:bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 flex items-center justify-center gap-2">
-                <Terminal className="w-4 h-4 text-[var(--t-main)]" /> Launcher log
-              </button>
-            </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       <footer className="px-5 py-2 bg-[#0E0F12]/80 border-t border-white/[0.07] flex items-center justify-between text-[11px] text-slate-400">

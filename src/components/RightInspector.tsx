@@ -108,10 +108,11 @@ export function RightInspector({ selectedVersion, serverIp, setServerIp, account
 
   useEffect(() => {
     if (!canvasRef.current) return;
+    const isCompact = window.innerHeight < 520;
     const viewer = new SkinViewer({
       canvas: canvasRef.current,
-      width: 210,
-      height: 195,
+      width: isCompact ? 140 : 210,
+      height: isCompact ? 115 : 195,
       skin: skinUrl || createSteveSkinDataUrl(),
     });
     viewer.fov = 42;
@@ -205,7 +206,7 @@ export function RightInspector({ selectedVersion, serverIp, setServerIp, account
   }
 
   return (
-    <aside className="w-64 glass-panel transition-colors duration-300 border-l border-white/[0.07] p-3.5 flex flex-col justify-between shrink-0 overflow-hidden">
+    <aside className="w-56 md:w-64 glass-panel transition-colors duration-300 border-l border-white/[0.07] p-2.5 md:p-3.5 flex flex-col justify-between shrink-0 overflow-y-auto">
       {/* Lunar-Style Crisp Vector Quick Connect Dock + Hover Preview Card */}
       <div className="relative mb-2.5 shrink-0" onMouseLeave={() => setHoveredSrv(null)}>
         <div className="flex items-center justify-between bg-[#0B0C10]/85 border border-white/[0.08] rounded-xl p-1">
@@ -404,7 +405,7 @@ export function RightInspector({ selectedVersion, serverIp, setServerIp, account
 
         <div
           style={{ background: "radial-gradient(circle at 50% 25%, rgba(var(--t-rgb), 0.28), #0E0F12 78%)" }}
-          className="h-48 rounded-2xl border border-white/10 p-2 flex flex-col items-center justify-between relative overflow-hidden shrink-0"
+          className="h-32 md:h-48 rounded-2xl border border-white/10 p-2 flex flex-col items-center justify-between relative overflow-hidden shrink-0"
         >
           <div className="w-full flex justify-between items-center px-1 text-[9px] font-black text-white/85 z-10">
             <span className="truncate">{account ? account.username : "DRAG TO ROTATE"}</span>
@@ -472,7 +473,7 @@ export function RightInspector({ selectedVersion, serverIp, setServerIp, account
           </span>
           <span className="text-[9px] font-bold text-[#4ADE80]">● ONLINE</span>
         </div>
-        <div className="h-24 overflow-y-auto rounded-xl bg-[#0B0C10]/85 border border-white/[0.07] p-2 space-y-1.5 text-[11px]">
+        <div className="h-14 md:h-24 overflow-y-auto rounded-xl bg-[#0B0C10]/85 border border-white/[0.07] p-2 space-y-1.5 text-[11px]">
           {chatMsgs.map((m, idx) => (
             <div key={idx} className="leading-snug">
               <span className="font-bold text-[var(--t-light)]">{m.from}: </span>
