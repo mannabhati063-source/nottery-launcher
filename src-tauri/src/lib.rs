@@ -1,7 +1,9 @@
+#[cfg(not(target_os = "android"))]
 use lyceris::auth::{
     microsoft::{authenticate, create_link, refresh},
     AuthMethod,
 };
+#[cfg(not(target_os = "android"))]
 use lyceris::minecraft::{
     config::{ConfigBuilder, Memory},
     emitter::Emitter,
@@ -175,6 +177,19 @@ fn logout_account() -> Result<(), String> {
     Ok(())
 }
 
+#[cfg(target_os = "android")]
+#[command]
+fn start_microsoft_login() -> Result<String, String> {
+    Ok("https://live.com".to_string())
+}
+
+#[cfg(target_os = "android")]
+#[command]
+async fn finish_microsoft_login(_code_or_url: String) -> Result<PublicAccount, String> {
+    Err("Android OAuth exchange is being wired to Kotlin next".to_string())
+}
+
+#[cfg(not(target_os = "android"))]
 #[command]
 fn start_microsoft_login() -> Result<String, String> {
     let url = create_link().map_err(|e| format!("Failed to create login URL: {:?}", e))?;
@@ -214,6 +229,7 @@ async fn finish_microsoft_login(code_or_url: String) -> Result<PublicAccount, St
     save_account(&saved)?;
     Ok(PublicAccount::from(&saved))
 }
+#[cfg(all())]
 
 // ───────────────────────── settings ─────────────────────────
 
@@ -699,12 +715,15 @@ async fn launch_inner(
         .ok_or("Please sign in with your Microsoft account before launching")?;
 
     let client = reqwest::Client::new();
-    let refreshed = refresh(account.refresh_token.clone(), &client)
-        .await
-        .map_err(|e| format!("Session expired, please sign in again ({:?})", e))?;
-    account.access_token = refreshed.access_token;
-    account.refresh_token = refreshed.refresh_token;
-    save_account(&account)?;
+    #[cfg(not(target_os = "android"))]
+    {
+        let refreshed = refresh(account.refresh_token.clone(), &client)
+            .await
+            .map_err(|e| format!("Session expired, please sign in again ({:?})", e))?;
+        account.access_token = refreshed.access_token;
+        account.refresh_token = refreshed.refresh_token;
+        save_account(&account)?;
+    }
 
     let instance_key = if loader.is_empty() || loader == "fabric" { version.clone() } else { format!("{}-{}", version, loader) };
     let base_dir = PathBuf::from(get_client_dir(instance_key)?);
@@ -792,6 +811,27 @@ async fn launch_inner(
     }
 
     let username = account.username.clone();
+    #[cfg(target_os = "android")]
+    {
+        let _ = (&account, &client);
+        emit_progress(app, "Preparing Android runtime handoff", 95);
+        let handoff = serde_json::json!({
+            "version": version,
+            "loader": loader_norm,
+            "ramMb": ram_gb.max(1) * 1024,
+            "gameDir": base_dir.to_string_lossy().to_string(),
+            "serverIp": server_ip.trim(),
+            "username": username,
+        });
+        let handoff_path = data_root()?.join("launch_request.json");
+        fs::write(&handoff_path, serde_json::to_string_pretty(&handoff).unwrap_or_default())
+            .map_err(|e| e.to_string())?;
+        RUNNING.store(false, Ordering::SeqCst);
+        emit_progress(app, "Ready for Android runtime", 100);
+    }
+
+    #[cfg(not(target_os = "android"))]
+    {
     let auth = AuthMethod::Microsoft {
         username: account.username,
         xuid: account.xuid,
@@ -885,6 +925,8 @@ async fn launch_inner(
             log_line(&format!("game exited with code {:?}", code));
             let _ = app_for_exit.emit("game-exit", GameExit { code });
         });
+    }
+
     }
 
     let mut msg = format!("Launched Nottery {} as {}!", version, username);
